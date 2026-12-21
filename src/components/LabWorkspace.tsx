@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -6,18 +6,38 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
+  Lightbulb,
   Menu,
+  PenLine,
+  Presentation,
+  QrCode,
+  Radio,
   Sliders,
   Sparkles,
+  Target,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CHALLENGES_BY_MODULE, type ManipulativeChallenge } from '../data/challenges';
 import { MODULE_MAP, SUBJECTS, SUBJECT_MAP, getModulesBySubject } from '../data/curriculum';
 import { parseMathFormula } from '../lib/formulaParser';
 import { getLiveMetrics } from '../lib/mathEngine';
+import type {
+  CameraPose,
+  InstructorLecturePack,
+  InstructorPreset,
+  InstructorQuizItem,
+  LivePollSnapshot,
+  SharedSceneState,
+} from '../types/instructor';
 import { ControlDef, ModuleId, ParamValues } from '../types/math';
+import type { CameraPreset, SceneActionCommand, SceneActionPayload } from '../types/sceneActions';
+import { AnnotationOverlay } from './AnnotationOverlay';
+import { InstructorPackModal } from './InstructorPackModal';
+import { LivePollModal } from './LivePollModal';
 import { MathFormula } from './MathFormula';
-import { MathViewport3D } from './MathViewport3D';
+import { MathViewport3D, type MathViewport3DHandle } from './MathViewport3D';
+import { ShareQrModal } from './ShareQrModal';
 
 export interface LabChatContext {
   moduleId: ModuleId;
@@ -30,6 +50,11 @@ export interface LabChatContext {
 interface LabWorkspaceProps {
   activeModuleId: ModuleId;
   completedIds: ModuleId[];
+  sceneCommand?: SceneActionCommand | null;
+  initialCameraPose?: { id: number; pose: CameraPose } | null;
+  presenterMode?: boolean;
+  onTogglePresenterMode?: () => void;
+  onApplySceneActions?: (actions: SceneActionPayload[]) => void;
   onSelectModule: (id: ModuleId) => void;
   onToggleCompleted: (id: ModuleId) => void;
   onContextChange?: (ctx: LabChatContext) => void;
@@ -37,6 +62,7 @@ interface LabWorkspaceProps {
 }
 
 type DeckTab = 'controls' | 'theory' | 'quiz';
+type PracticeMode = 'challenge' | 'mcq';
 
 const C1_EXAMPLES: Partial<Record<ModuleId, string[]>> = {
   'c1-derivative': ['x^3/3 - x', 'sin(2x)*exp(-0.2x^2)', '0.25x^4 - x^2'],
@@ -55,6 +81,11 @@ const C2_EXAMPLES: Partial<Record<ModuleId, string[]>> = {
 export function LabWorkspace({
   activeModuleId,
   completedIds,
+  sceneCommand,
+  initialCameraPose,
+  presenterMode = false,
+  onTogglePresenterMode,
+  onApplySceneActions,
   onSelectModule,
   onToggleCompleted,
   onContextChange,
@@ -66,26 +97,189 @@ export function LabWorkspace({
   const isCalculus2 = mod.subjectId === 'calculus-2';
   const supportsCustomFormula = isCalculus1 || isCalculus2;
 
+  const moduleChallenges = useMemo(
+    () => CHALLENGES_BY_MODULE[mod.id] ?? [],
+    [mod.id],
+  );
+
   const [params, setParams] = useState<ParamValues>(() => ({ ...mod.defaultParams }));
   const [deckTab, setDeckTab] = useState<DeckTab>('controls');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>(
+    moduleChallenges.length > 0 ? 'challenge' : 'mcq',
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const [customFormula, setCustomFormula] = useState('');
   const [formulaError, setFormulaError] = useState<string | null>(null);
+  const [cameraSignal, setCameraSignal] = useState<{ id: number; preset: CameraPreset } | null>(null);
+
+  // Active hands-on 3D challenge state
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
+  const [solvedChallengeIds, setSolvedChallengeIds] = useState<string[]>([]);
+  const [showChallengeHint, setShowChallengeHint] = useState(false);
 
   // Quiz local state per module
   const [selectedOpt, setSelectedOpt] = useState<string | null>(null);
 
-  // Reset parameters & state when changing module
+  // Instructor Mode state
+  const viewportRef = useRef<MathViewport3DHandle | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareSceneState, setShareSceneState] = useState<SharedSceneState>({ moduleId: mod.id });
+  const [shareHasPose, setShareHasPose] = useState(false);
+  const [packOpen, setPackOpen] = useState(false);
+  const [lecturePack, setLecturePack] = useState<InstructorLecturePack | null>(null);
+  const [activePoll, setActivePoll] = useState<LivePollSnapshot | null>(null);
+  const [pollOwnerToken, setPollOwnerToken] = useState<string | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollLaunching, setPollLaunching] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
+  const [annotateOn, setAnnotateOn] = useState(false);
+
+  const lastAppliedCmdIdRef = useRef<number>(0);
+
   useEffect(() => {
-    setParams({ ...mod.defaultParams });
-    setIsPlaying(false);
+    if (!presenterMode) {
+      setAnnotateOn(false);
+    }
+  }, [presenterMode]);
+
+  const applyCommandOntoState = useCallback(
+    (baseParams: ParamValues, cmd: SceneActionCommand, targetModId: ModuleId) => {
+      const targetMod = MODULE_MAP[targetModId];
+      const nextParams: ParamValues = { ...baseParams };
+      if (cmd.params) {
+        for (const [k, v] of Object.entries(cmd.params)) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            nextParams[k] = v;
+          }
+        }
+      }
+      if (cmd.resetAnimationStart) {
+        if (
+          targetModId === 'la-transform' ||
+          targetModId === 'la-eigen' ||
+          targetModId === 'la-orthogonal' ||
+          targetModId === 'la-svd'
+        ) {
+          nextParams.t = 0;
+        } else if (targetModId === 'c1-derivative') {
+          nextParams.h = 1.6;
+        } else if (targetModId === 'c1-revolution') {
+          nextParams.sweepAngle = 20;
+        } else if (targetModId === 'c2-surface') {
+          nextParams.levelK = -1.0;
+        }
+      }
+
+      setParams(nextParams);
+
+      if (cmd.customFormula && (targetMod.subjectId === 'calculus-1' || targetMod.subjectId === 'calculus-2')) {
+        const isC2 = targetMod.subjectId === 'calculus-2';
+        const parsed = parseMathFormula(cmd.customFormula, isC2);
+        setCustomDraft(cmd.customFormula);
+        if (parsed.ok) {
+          setCustomFormula(cmd.customFormula);
+          setFormulaError(null);
+        } else {
+          setFormulaError(parsed.error);
+        }
+      }
+
+      if (cmd.camera) {
+        setCameraSignal({ id: cmd.id, preset: cmd.camera });
+      }
+
+      if (cmd.playAnimation !== undefined && targetMod.hasAnimation) {
+        setIsPlaying(cmd.playAnimation);
+      } else if (cmd.params && cmd.playAnimation === undefined) {
+        setIsPlaying(false);
+      }
+
+      if (cmd.params || cmd.customFormula) {
+        setDeckTab('controls');
+      }
+    },
+    [],
+  );
+
+  // Reset parameters & state when changing module, then overlay any pending AI sceneCommand
+  useEffect(() => {
+    const freshParams = { ...mod.defaultParams };
     setSelectedOpt(null);
     setCustomDraft('');
     setCustomFormula('');
     setFormulaError(null);
+    setIsPlaying(false);
+    setActiveChallengeId(null);
+    setShowChallengeHint(false);
+    setPracticeMode((CHALLENGES_BY_MODULE[mod.id] ?? []).length > 0 ? 'challenge' : 'mcq');
+
+    if (
+      sceneCommand &&
+      sceneCommand.id !== lastAppliedCmdIdRef.current &&
+      (!sceneCommand.moduleId || sceneCommand.moduleId === mod.id)
+    ) {
+      lastAppliedCmdIdRef.current = sceneCommand.id;
+      applyCommandOntoState(freshParams, sceneCommand, mod.id);
+    } else {
+      setParams(freshParams);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mod.id, mod.defaultParams]);
+
+  // Apply subsequent AI sceneCommands targeting the already-active module
+  useEffect(() => {
+    if (!sceneCommand || sceneCommand.id === lastAppliedCmdIdRef.current) return;
+    if (sceneCommand.moduleId && sceneCommand.moduleId !== mod.id) return;
+    lastAppliedCmdIdRef.current = sceneCommand.id;
+    setParams((prev) => {
+      const next: ParamValues = { ...prev };
+      if (sceneCommand.params) {
+        for (const [k, v] of Object.entries(sceneCommand.params)) {
+          if (typeof v === 'number' && Number.isFinite(v)) next[k] = v;
+        }
+      }
+      if (sceneCommand.resetAnimationStart) {
+        if (
+          mod.id === 'la-transform' ||
+          mod.id === 'la-eigen' ||
+          mod.id === 'la-orthogonal' ||
+          mod.id === 'la-svd'
+        ) {
+          next.t = 0;
+        } else if (mod.id === 'c1-derivative') {
+          next.h = 1.6;
+        } else if (mod.id === 'c1-revolution') {
+          next.sweepAngle = 20;
+        } else if (mod.id === 'c2-surface') {
+          next.levelK = -1.0;
+        }
+      }
+      return next;
+    });
+    if (sceneCommand.customFormula && supportsCustomFormula) {
+      const parsed = parseMathFormula(sceneCommand.customFormula, isCalculus2);
+      setCustomDraft(sceneCommand.customFormula);
+      if (parsed.ok) {
+        setCustomFormula(sceneCommand.customFormula);
+        setFormulaError(null);
+      } else {
+        setFormulaError(parsed.error);
+      }
+    }
+    if (sceneCommand.camera) {
+      setCameraSignal({ id: sceneCommand.id, preset: sceneCommand.camera });
+    }
+    if (sceneCommand.playAnimation !== undefined && mod.hasAnimation) {
+      setIsPlaying(sceneCommand.playAnimation);
+    } else if (sceneCommand.params && sceneCommand.playAnimation === undefined) {
+      setIsPlaying(false);
+    }
+    if (sceneCommand.params || sceneCommand.customFormula) {
+      setDeckTab('controls');
+    }
+  }, [sceneCommand, mod.id, mod.hasAnimation, supportsCustomFormula, isCalculus2]);
 
   // Smooth parameter animation loop when user hits Play
   useEffect(() => {
@@ -195,6 +389,46 @@ export function LabWorkspace({
 
   const isCompleted = completedIds.includes(mod.id);
 
+  const activeChallenge: ManipulativeChallenge | null = useMemo(
+    () => moduleChallenges.find((c) => c.id === activeChallengeId) ?? null,
+    [moduleChallenges, activeChallengeId],
+  );
+
+  const activeChallengeStatus = useMemo(() => {
+    if (!activeChallenge) return null;
+    return activeChallenge.check(params, supportsCustomFormula ? customFormula : undefined);
+  }, [activeChallenge, params, supportsCustomFormula, customFormula]);
+
+  // Mark challenge solved and mark module completed when student nails the 3D goal
+  useEffect(() => {
+    if (!activeChallenge || !activeChallengeStatus?.passed) return;
+    setSolvedChallengeIds((prev) =>
+      prev.includes(activeChallenge.id) ? prev : [...prev, activeChallenge.id],
+    );
+    if (!isCompleted) {
+      onToggleCompleted(mod.id);
+    }
+  }, [activeChallenge, activeChallengeStatus?.passed, isCompleted, mod.id, onToggleCompleted]);
+
+  const startChallenge = (challenge: ManipulativeChallenge) => {
+    setIsPlaying(false);
+    setShowChallengeHint(false);
+    setActiveChallengeId(challenge.id);
+    if (challenge.clearCustomFormula) {
+      clearCustomFormula();
+    }
+    if (challenge.startingParams) {
+      setParams((prev) => {
+        const next: ParamValues = { ...prev };
+        for (const [k, v] of Object.entries(challenge.startingParams!)) {
+          if (typeof v === 'number') next[k] = v;
+        }
+        return next;
+      });
+    }
+    setDeckTab('controls');
+  };
+
   const handleSelectQuiz = (optId: string) => {
     setSelectedOpt(optId);
     if (optId === mod.quiz.correctId && !isCompleted) {
@@ -202,9 +436,179 @@ export function LabWorkspace({
     }
   };
 
+  const handleOpenShareQr = useCallback(() => {
+    const pose = viewportRef.current?.getCameraPose() ?? null;
+    setShareSceneState({
+      moduleId: mod.id,
+      params,
+      customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
+      cameraPose: pose ?? undefined,
+    });
+    setShareHasPose(Boolean(pose));
+    setShareOpen(true);
+  }, [mod.id, params, supportsCustomFormula, customFormula]);
+
+  const handleApplyInstructorPreset = useCallback(
+    (preset: InstructorPreset) => {
+      const action: SceneActionPayload = {
+        moduleId: preset.moduleId,
+        params: preset.params,
+        customFormula: preset.customFormula,
+        camera: preset.camera,
+        playAnimation: preset.playAnimation,
+      };
+      if (onApplySceneActions) {
+        onApplySceneActions([action]);
+      } else {
+        if (preset.moduleId !== mod.id) onSelectModule(preset.moduleId);
+        if (preset.params) {
+          setParams((prev) => ({ ...prev, ...preset.params }));
+        }
+        if (preset.customFormula && supportsCustomFormula) {
+          setCustomDraft(preset.customFormula);
+          setCustomFormula(preset.customFormula);
+        }
+      }
+    },
+    [onApplySceneActions, mod.id, onSelectModule, supportsCustomFormula],
+  );
+
+  const handleLaunchPoll = useCallback(
+    async (payload: {
+      question: string;
+      options: Array<{ id: 'a' | 'b' | 'c' | 'd'; label: string }>;
+      correctId: 'a' | 'b' | 'c' | 'd';
+      explanation: string;
+      commonTrap: string;
+      remediation?: {
+        moduleId: ModuleId;
+        params?: ParamValues;
+        customFormula?: string;
+        camera?: CameraPreset;
+        label?: string;
+      };
+    }) => {
+      if (pollLaunching) return;
+      setPollError(null);
+      setPollLaunching(true);
+      try {
+        const res = await fetch('/api/polls', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          poll?: LivePollSnapshot;
+          ownerToken?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.poll || !data.ownerToken) {
+          setPollError(data.error || 'Không thể mở phiên câu hỏi nhanh.');
+          return;
+        }
+        setActivePoll(data.poll);
+        setPollOwnerToken(data.ownerToken);
+        setPackOpen(false);
+        setPollOpen(true);
+      } catch {
+        setPollError('Mất kết nối máy chủ khi tạo câu hỏi nhanh.');
+      } finally {
+        setPollLaunching(false);
+      }
+    },
+    [pollLaunching],
+  );
+
+  const handleLaunchPollFromPack = useCallback(
+    (quizItem: InstructorQuizItem, remediationPreset?: InstructorPreset) => {
+      void handleLaunchPoll({
+        question: quizItem.question,
+        options: quizItem.options,
+        correctId: quizItem.correctId,
+        explanation: quizItem.explanation,
+        commonTrap: quizItem.commonTrap,
+        remediation: remediationPreset
+          ? {
+              moduleId: remediationPreset.moduleId,
+              params: remediationPreset.params,
+              customFormula: remediationPreset.customFormula,
+              camera: remediationPreset.camera,
+              label: remediationPreset.label,
+            }
+          : {
+              moduleId: mod.id,
+              params,
+              customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
+            },
+      });
+    },
+    [handleLaunchPoll, mod.id, params, supportsCustomFormula, customFormula],
+  );
+
+  const handleLaunchPollFromModule = useCallback(() => {
+    const validCorrect: 'a' | 'b' | 'c' | 'd' =
+      mod.quiz.correctId === 'a' ||
+      mod.quiz.correctId === 'b' ||
+      mod.quiz.correctId === 'c' ||
+      mod.quiz.correctId === 'd'
+        ? mod.quiz.correctId
+        : 'a';
+    const options = mod.quiz.options
+      .filter(
+        (o): o is { id: 'a' | 'b' | 'c' | 'd'; label: string } =>
+          o.id === 'a' || o.id === 'b' || o.id === 'c' || o.id === 'd',
+      )
+      .slice(0, 4);
+    if (options.length < 2) return;
+    void handleLaunchPoll({
+      question: mod.quiz.question,
+      options,
+      correctId: validCorrect,
+      explanation: mod.quiz.explanation,
+      commonTrap: mod.examTip,
+      remediation: {
+        moduleId: mod.id,
+        params,
+        customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
+      },
+    });
+  }, [handleLaunchPoll, mod, params, supportsCustomFormula, customFormula]);
+
+  const handlePollUpdate = useCallback((updated: LivePollSnapshot) => {
+    setActivePoll(updated);
+  }, []);
+
+  const handleApplyRemediation = useCallback(
+    (rem: {
+      moduleId: ModuleId;
+      params?: ParamValues;
+      customFormula?: string;
+      camera?: CameraPreset;
+    }) => {
+      if (onApplySceneActions) {
+        onApplySceneActions([
+          {
+            moduleId: rem.moduleId,
+            params: rem.params,
+            customFormula: rem.customFormula,
+            camera: rem.camera,
+          },
+        ]);
+      } else {
+        onSelectModule(rem.moduleId);
+      }
+    },
+    [onApplySceneActions, onSelectModule],
+  );
+
   return (
-    <div className="relative flex h-[calc(100vh-61px)] min-h-[600px] w-full flex-col overflow-hidden bg-[#F8FAFC] lg:flex-row">
+    <div
+      className={`relative flex w-full flex-col overflow-hidden bg-[#F8FAFC] lg:flex-row ${
+        presenterMode ? 'h-screen' : 'h-[calc(100vh-61px)] min-h-[600px]'
+      }`}
+    >
       {/* Mobile Sidebar Toggle Bar */}
+      {!presenterMode && (
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
         <button
           type="button"
@@ -237,8 +641,10 @@ export function LabWorkspace({
           )}
         </div>
       </div>
+      )}
 
       {/* Left Module Sidebar */}
+      {!presenterMode && (
       <aside
         className={`${
           sidebarOpen ? 'fixed inset-y-0 left-0 z-50 flex shadow-xl' : 'hidden'
@@ -338,9 +744,10 @@ export function LabWorkspace({
           </div>
         </div>
       </aside>
+      )}
 
       {/* Mobile backdrop */}
-      {sidebarOpen && (
+      {!presenterMode && sidebarOpen && (
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
@@ -350,12 +757,20 @@ export function LabWorkspace({
       )}
 
       {/* Center 3D Interactive Stage */}
-      <div className="relative h-[52vh] min-h-[340px] flex-1 lg:h-full">
+      <div
+        className={`relative flex-1 ${
+          presenterMode ? 'h-full w-full' : 'h-[52vh] min-h-[340px] lg:h-full'
+        }`}
+      >
         <MathViewport3D
+          ref={viewportRef}
           module={mod}
           params={params}
           customFormula={supportsCustomFormula ? customFormula : undefined}
           isPlaying={isPlaying}
+          presenterMode={presenterMode}
+          cameraSignal={cameraSignal}
+          cameraPoseSignal={initialCameraPose}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onResetParams={() => {
             setIsPlaying(false);
@@ -363,9 +778,86 @@ export function LabWorkspace({
             clearCustomFormula();
           }}
         />
+
+        {/* Presenter Mode Drawing Annotation Canvas */}
+        <AnnotationOverlay active={Boolean(presenterMode && annotateOn)} />
+
+        {/* Presenter Mode Top-Center Compact Control Bar */}
+        {presenterMode && (
+          <div className="absolute top-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-300 bg-white/95 p-1.5 shadow-lg">
+            <button
+              type="button"
+              onClick={() => setAnnotateOn((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                annotateOn
+                  ? 'bg-red-600 text-white'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <PenLine className="h-3.5 w-3.5" />
+              <span>{annotateOn ? 'Đang bật bút' : 'Bút chú thích'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenShareQr}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap"
+            >
+              <QrCode className="h-3.5 w-3.5 text-blue-700" />
+              <span className="hidden sm:inline">Chia sẻ QR</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPackOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+              <span className="hidden sm:inline">Gói bài AI</span>
+            </button>
+
+            <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => onTogglePresenterMode?.()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Thoát trình chiếu</span>
+            </button>
+          </div>
+        )}
+
+        {/* Presenter Mode Enlarged KaTeX Projector Formula Card */}
+        {presenterMode && (
+          <div className="pointer-events-none absolute bottom-24 left-4 z-20 max-w-[min(460px,calc(100vw-2rem))] rounded-2xl border border-slate-300 bg-white/95 px-5 py-4 shadow-xl md:bottom-20">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+              <span className="font-mono font-bold" style={{ color: subject.accentHex }}>
+                Bài {mod.code}
+              </span>
+              <span>·</span>
+              <span className="truncate text-slate-900">{mod.title}</span>
+            </div>
+            <div className="mt-2 origin-left scale-105 text-base text-slate-950 sm:text-lg">
+              <MathFormula latex={liveLatex} display />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-3 border-t border-slate-200 pt-2.5">
+              {metrics.slice(0, 3).map((m) => (
+                <div key={m.label} className="min-w-0">
+                  <p className="text-[10px] font-medium text-slate-500">{m.label}</p>
+                  <p className="font-mono text-sm font-bold tabular-nums text-slate-900">
+                    {m.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Control & Concept Deck */}
+      {!presenterMode && (
       <aside className="flex h-[48vh] w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:h-full lg:w-[376px] lg:border-t-0 lg:border-l">
         {/* Module Header */}
         <div className="border-b border-slate-200 px-5 py-4">
@@ -391,6 +883,39 @@ export function LabWorkspace({
           <h2 className="mt-1 font-display text-base font-semibold leading-snug text-slate-900">
             {mod.title}
           </h2>
+
+          {/* Instructor Mode Toolbar */}
+          <div className="mt-3 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={handleOpenShareQr}
+              title="Mã hóa mô hình & góc nhìn hiện tại thành Link / Mã QR"
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 whitespace-nowrap"
+            >
+              <QrCode className="h-3.5 w-3.5 shrink-0 text-blue-700" />
+              <span>Chia sẻ QR</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onTogglePresenterMode?.()}
+              title="Phóng to khung 3D, tăng cỡ công thức cho máy chiếu và bật bút chú thích"
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 whitespace-nowrap"
+            >
+              <Presentation className="h-3.5 w-3.5 shrink-0 text-slate-800" />
+              <span>Trình chiếu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPackOpen(true)}
+              title="Tạo preset 3D, quiz 5 câu và kịch bản dẫn giảng từ giáo trình / PDF"
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>Soạn bài AI</span>
+            </button>
+          </div>
         </div>
 
         {/* 3 Clean Functional Tabs with sliding spring pill */}
@@ -438,6 +963,87 @@ export function LabWorkspace({
             >
               {deckTab === 'controls' && (
             <div className="space-y-5">
+              {/* Live Manipulative Challenge Tracker Banner */}
+              {activeChallenge && activeChallengeStatus && (
+                <div
+                  className={`rounded-lg border p-3.5 transition-colors ${
+                    activeChallengeStatus.passed
+                      ? 'border-emerald-300 bg-emerald-50/90'
+                      : 'border-sky-200 bg-sky-50/75'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {activeChallengeStatus.passed ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      ) : (
+                        <Target className="h-4 w-4 shrink-0 text-sky-700" />
+                      )}
+                      <p
+                        className={`text-xs font-semibold ${
+                          activeChallengeStatus.passed ? 'text-emerald-900' : 'text-sky-950'
+                        }`}
+                      >
+                        {activeChallenge.title}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveChallengeId(null)}
+                      title="Đóng thử thách"
+                      aria-label="Đóng thử thách"
+                      className="rounded p-0.5 text-slate-500 hover:bg-white/70 hover:text-slate-900"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-700">
+                    {activeChallenge.instruction}
+                  </p>
+
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-white/80 bg-white/85 px-2.5 py-1.5 text-[11px]">
+                    <span className="font-mono font-semibold text-slate-900">
+                      {activeChallengeStatus.progressLabel}
+                    </span>
+                    <span
+                      className={`font-mono font-medium ${
+                        activeChallengeStatus.passed ? 'text-emerald-700' : 'text-slate-500'
+                      }`}
+                    >
+                      Mục tiêu: {activeChallengeStatus.targetLabel}
+                    </span>
+                  </div>
+
+                  <p
+                    className={`mt-2 text-[11px] font-medium leading-snug ${
+                      activeChallengeStatus.passed ? 'text-emerald-800' : 'text-slate-600'
+                    }`}
+                  >
+                    {activeChallengeStatus.detail}
+                  </p>
+
+                  {!activeChallengeStatus.passed && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowChallengeHint((h) => !h)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-800 hover:underline"
+                      >
+                        <Lightbulb className="h-3 w-3" />
+                        <span>{showChallengeHint ? 'Ẩn gợi ý' : 'Xem gợi ý'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {showChallengeHint && !activeChallengeStatus.passed && (
+                    <p className="mt-1.5 rounded bg-white/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-700">
+                      {activeChallenge.hint}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Live KaTeX formula card */}
               <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-3.5">
                 <p className="text-[11px] font-medium text-slate-500">Biểu thức hiện tại</p>
@@ -800,71 +1406,183 @@ export function LabWorkspace({
 
           {deckTab === 'quiz' && (
             <div className="space-y-4">
-              <p className="text-xs font-medium text-slate-500">
-                Kiểm tra nhanh kiến thức bài {mod.code}
-              </p>
-              <p className="text-sm font-medium leading-relaxed text-slate-900">
-                {mod.quiz.question}
-              </p>
-              {mod.quiz.questionLatex && (
-                <div className="rounded-lg bg-[#F8FAFC] p-3 border border-slate-200">
-                  <MathFormula latex={mod.quiz.questionLatex} display />
+              {moduleChallenges.length > 0 && (
+                <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPracticeMode('challenge')}
+                    className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                      practiceMode === 'challenge'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Thực hành 3D ({moduleChallenges.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPracticeMode('mcq')}
+                    className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                      practiceMode === 'mcq'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Trắc nghiệm
+                  </button>
                 </div>
               )}
 
-              <div className="space-y-2">
-                {mod.quiz.options.map((opt) => {
-                  const chosen = selectedOpt === opt.id;
-                  const isCorrect = opt.id === mod.quiz.correctId;
-                  let classes =
-                    'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50';
-                  if (selectedOpt) {
-                    if (isCorrect) {
-                      classes = 'border-emerald-300 bg-emerald-50 text-emerald-900 font-medium';
-                    } else if (chosen) {
-                      classes = 'border-rose-300 bg-rose-50 text-rose-900';
-                    }
-                  }
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleSelectQuiz(opt.id)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors ${classes}`}
-                    >
-                      <span>
-                        <span className="mr-2 font-mono font-semibold uppercase">{opt.id}.</span>
-                        {opt.label}
-                      </span>
-                      {selectedOpt && isCorrect && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                      )}
-                      {selectedOpt && chosen && !isCorrect && (
-                        <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedOpt && (
-                <motion.div
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className={`rounded-lg border p-3.5 text-xs leading-relaxed ${
-                    selectedOpt === mod.quiz.correctId
-                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
-                      : 'border-rose-200 bg-rose-50/70 text-rose-950'
-                  }`}
-                >
-                  <p className="font-semibold">
-                    {selectedOpt === mod.quiz.correctId
-                      ? 'Chính xác! Đã lưu hoàn thành bài học.'
-                      : 'Chưa đúng — hãy xem giải thích bên dưới.'}
+              {practiceMode === 'challenge' && moduleChallenges.length > 0 ? (
+                <div className="space-y-3">
+                  <p className="text-xs leading-relaxed text-slate-500">
+                    Kéo trực tiếp các tham số trên mô hình 3D để đạt mục tiêu toán học — hệ thống tự chấm theo thời gian thực.
                   </p>
-                  <p className="mt-1.5">{mod.quiz.explanation}</p>
-                </motion.div>
+                  {moduleChallenges.map((ch) => {
+                    const liveCheck = ch.check(
+                      params,
+                      supportsCustomFormula ? customFormula : undefined,
+                    );
+                    const solved = solvedChallengeIds.includes(ch.id) || liveCheck.passed;
+                    const isActive = activeChallengeId === ch.id;
+                    return (
+                      <div
+                        key={ch.id}
+                        className={`rounded-lg border p-3.5 transition-colors ${
+                          solved
+                            ? 'border-emerald-200 bg-emerald-50/55'
+                            : isActive
+                              ? 'border-sky-300 bg-sky-50/45'
+                              : 'border-slate-200 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-display text-xs font-semibold text-slate-900">
+                            {ch.title}
+                          </h3>
+                          {solved ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Đạt
+                            </span>
+                          ) : (
+                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                              {ch.targetLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                          {ch.instruction}
+                        </p>
+                        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                          <span className="text-slate-500">Hiện tại:</span>
+                          <span className="font-mono font-semibold text-slate-900">
+                            {liveCheck.progressLabel}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => startChallenge(ch)}
+                          className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
+                            solved
+                              ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                              : 'bg-[#0F172A] text-white hover:bg-slate-800'
+                          }`}
+                        >
+                          <Target className="h-3.5 w-3.5" />
+                          <span>{solved ? 'Thực hiện lại trên 3D' : 'Bắt đầu thử thách trên 3D'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs font-medium text-slate-500">
+                    Kiểm tra nhanh kiến thức bài {mod.code}
+                  </p>
+                  <p className="text-sm font-medium leading-relaxed text-slate-900">
+                    {mod.quiz.question}
+                  </p>
+                  {mod.quiz.questionLatex && (
+                    <div className="rounded-lg bg-[#F8FAFC] p-3 border border-slate-200">
+                      <MathFormula latex={mod.quiz.questionLatex} display />
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {mod.quiz.options.map((opt) => {
+                      const chosen = selectedOpt === opt.id;
+                      const isCorrect = opt.id === mod.quiz.correctId;
+                      let classes =
+                        'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50';
+                      if (selectedOpt) {
+                        if (isCorrect) {
+                          classes = 'border-emerald-300 bg-emerald-50 text-emerald-900 font-medium';
+                        } else if (chosen) {
+                          classes = 'border-rose-300 bg-rose-50 text-rose-900';
+                        }
+                      }
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleSelectQuiz(opt.id)}
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors ${classes}`}
+                        >
+                          <span>
+                            <span className="mr-2 font-mono font-semibold uppercase">{opt.id}.</span>
+                            {opt.label}
+                          </span>
+                          {selectedOpt && isCorrect && (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          )}
+                          {selectedOpt && chosen && !isCorrect && (
+                            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedOpt && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      className={`rounded-lg border p-3.5 text-xs leading-relaxed ${
+                        selectedOpt === mod.quiz.correctId
+                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                          : 'border-rose-200 bg-rose-50/70 text-rose-950'
+                      }`}
+                    >
+                      <p className="font-semibold">
+                        {selectedOpt === mod.quiz.correctId
+                          ? 'Chính xác! Đã lưu hoàn thành bài học.'
+                          : 'Chưa đúng — hãy xem giải thích bên dưới.'}
+                      </p>
+                      <p className="mt-1.5">{mod.quiz.explanation}</p>
+                    </motion.div>
+                  )}
+
+                  {/* Quick Live Poll launcher from built-in module quiz */}
+                  <div className="border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      disabled={pollLaunching}
+                      onClick={handleLaunchPollFromModule}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-100/80 disabled:opacity-50"
+                    >
+                      <Radio className="h-3.5 w-3.5" />
+                      <span>
+                        {pollLaunching ? 'Đang tạo mã QR...' : 'Phát Live Poll (QR) cho cả lớp'}
+                      </span>
+                    </button>
+                    {pollError && (
+                      <p className="mt-1.5 text-[11px] font-medium text-rose-700">{pollError}</p>
+                    )}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -901,6 +1619,35 @@ export function LabWorkspace({
           )}
         </div>
       </aside>
+      )}
+
+      {/* Instructor Mode Modals */}
+      <ShareQrModal
+        open={shareOpen}
+        sceneState={shareSceneState}
+        module={mod}
+        hasExactPose={shareHasPose}
+        onClose={() => setShareOpen(false)}
+      />
+
+      <InstructorPackModal
+        open={packOpen}
+        currentModuleId={mod.id}
+        pack={lecturePack}
+        onPackGenerated={setLecturePack}
+        onApplyPreset={handleApplyInstructorPreset}
+        onLaunchLivePoll={handleLaunchPollFromPack}
+        onClose={() => setPackOpen(false)}
+      />
+
+      <LivePollModal
+        open={pollOpen}
+        poll={activePoll}
+        ownerToken={pollOwnerToken}
+        onPollUpdate={handlePollUpdate}
+        onApplyRemediation={handleApplyRemediation}
+        onClose={() => setPollOpen(false)}
+      />
     </div>
   );
 }

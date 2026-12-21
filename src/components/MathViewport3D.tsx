@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -12,19 +12,26 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ModuleDef, ParamValues } from '../types/math';
+import type { CameraPose } from '../types/instructor';
+import type { CameraPreset } from '../types/sceneActions';
 import { buildModuleScene } from '../three/buildModuleScene';
 import { disposeObject3D } from '../three/helpers';
+
+export interface MathViewport3DHandle {
+  getCameraPose: () => CameraPose | null;
+}
 
 interface MathViewport3DProps {
   module: ModuleDef;
   params: ParamValues;
   customFormula?: string;
   isPlaying: boolean;
+  presenterMode?: boolean;
+  cameraSignal?: { id: number; preset: CameraPreset } | null;
+  cameraPoseSignal?: { id: number; pose: CameraPose } | null;
   onTogglePlay: () => void;
   onResetParams: () => void;
 }
-
-type CamPreset = 'default' | 'top' | 'front';
 
 const detectSoftwareGl = (): boolean => {
   try {
@@ -41,20 +48,29 @@ const detectSoftwareGl = (): boolean => {
   }
 };
 
-export function MathViewport3D({
-  module,
-  params,
-  customFormula,
-  isPlaying,
-  onTogglePlay,
-  onResetParams,
-}: MathViewport3DProps) {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const [showGrid, setShowGrid] = useState(true);
-  const [dockOpen, setDockOpen] = useState(true);
-  const [activeCam, setActiveCam] = useState<CamPreset>('default');
-  const [contextLost, setContextLost] = useState(false);
-  const [hoverInfo, setHoverInfo] = useState<{ label: string; x: number; y: number } | null>(null);
+export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DProps>(
+  function MathViewport3D(
+    {
+      module,
+      params,
+      customFormula,
+      isPlaying,
+      presenterMode = false,
+      cameraSignal,
+      cameraPoseSignal,
+      onTogglePlay,
+      onResetParams,
+    },
+    ref,
+  ) {
+    const mountRef = useRef<HTMLDivElement | null>(null);
+    const [showGrid, setShowGrid] = useState(true);
+    const [dockOpen, setDockOpen] = useState(true);
+    const [activeCam, setActiveCam] = useState<CameraPreset>('default');
+    const [contextLost, setContextLost] = useState(false);
+    const [hoverInfo, setHoverInfo] = useState<{ label: string; x: number; y: number } | null>(null);
+    const lastCameraSignalRef = useRef<number>(0);
+    const lastCameraPoseSignalRef = useRef<number>(0);
 
   const engineRef = useRef<{
     scene: THREE.Scene;
@@ -66,6 +82,23 @@ export function MathViewport3D({
   } | null>(null);
 
   const lastModuleRef = useRef<string>(module.id);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getCameraPose: () => {
+        const engine = engineRef.current;
+        if (!engine) return null;
+        const p = engine.camera.position;
+        const t = engine.controls.target;
+        return {
+          pos: [p.x, p.y, p.z],
+          target: [t.x, t.y, t.z],
+        };
+      },
+    }),
+    [],
+  );
 
   // Initialize Three.js WebGL renderer once
   useEffect(() => {
@@ -114,7 +147,12 @@ export function MathViewport3D({
     scene.add(new THREE.Mesh(skyGeo, skyMat));
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 80);
-    camera.position.set(...module.defaultCamera.pos);
+    if (cameraPoseSignal) {
+      lastCameraPoseSignalRef.current = cameraPoseSignal.id;
+      camera.position.set(...cameraPoseSignal.pose.pos);
+    } else {
+      camera.position.set(...module.defaultCamera.pos);
+    }
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -163,7 +201,11 @@ export function MathViewport3D({
     scene.add(contentGroup);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(...module.defaultCamera.target);
+    if (cameraPoseSignal) {
+      controls.target.set(...cameraPoseSignal.pose.target);
+    } else {
+      controls.target.set(...module.defaultCamera.target);
+    }
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
     controls.minDistance = 2.6;
@@ -401,15 +443,40 @@ export function MathViewport3D({
 
     if (lastModuleRef.current !== module.id) {
       lastModuleRef.current = module.id;
-      setActiveCam('default');
       setHoverInfo(null);
-      engine.transitionTo(module.defaultCamera.pos, module.defaultCamera.target);
+      if (cameraPoseSignal && cameraPoseSignal.id !== lastCameraPoseSignalRef.current) {
+        lastCameraPoseSignalRef.current = cameraPoseSignal.id;
+        setActiveCam('default');
+        engine.transitionTo(cameraPoseSignal.pose.pos, cameraPoseSignal.pose.target);
+      } else if (cameraSignal && cameraSignal.id !== lastCameraSignalRef.current) {
+        lastCameraSignalRef.current = cameraSignal.id;
+        setActiveCam(cameraSignal.preset);
+        if (cameraSignal.preset === 'top') {
+          engine.transitionTo([0.01, 7.6, 0.4], [0, 0, 0]);
+        } else if (cameraSignal.preset === 'front') {
+          engine.transitionTo([0, 1.4, 7.2], [0, 0.4, 0]);
+        } else {
+          engine.transitionTo(module.defaultCamera.pos, module.defaultCamera.target);
+        }
+      } else {
+        setActiveCam('default');
+        engine.transitionTo(module.defaultCamera.pos, module.defaultCamera.target);
+      }
     } else {
       engine.requestRender();
     }
-  }, [module.id, module.defaultCamera.pos, module.defaultCamera.target, params, showGrid, customFormula]);
+  }, [
+    module.id,
+    module.defaultCamera.pos,
+    module.defaultCamera.target,
+    params,
+    showGrid,
+    customFormula,
+    cameraSignal,
+    cameraPoseSignal,
+  ]);
 
-  const handleCameraPreset = (preset: CamPreset) => {
+  const handleCameraPreset = (preset: CameraPreset) => {
     const engine = engineRef.current;
     if (!engine) return;
     setActiveCam(preset);
@@ -422,7 +489,20 @@ export function MathViewport3D({
     }
   };
 
-  const camPresets: { id: CamPreset; label: string }[] = [
+  useEffect(() => {
+    if (!cameraSignal || cameraSignal.id === lastCameraSignalRef.current) return;
+    lastCameraSignalRef.current = cameraSignal.id;
+    handleCameraPreset(cameraSignal.preset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraSignal]);
+
+  useEffect(() => {
+    if (!cameraPoseSignal || cameraPoseSignal.id === lastCameraPoseSignalRef.current) return;
+    lastCameraPoseSignalRef.current = cameraPoseSignal.id;
+    engineRef.current?.transitionTo(cameraPoseSignal.pose.pos, cameraPoseSignal.pose.target);
+  }, [cameraPoseSignal]);
+
+  const camPresets: { id: CameraPreset; label: string }[] = [
     { id: 'default', label: 'Phối cảnh' },
     { id: 'top', label: 'Trên xuống' },
     { id: 'front', label: 'Chính diện' },
@@ -468,12 +548,22 @@ export function MathViewport3D({
 
       {/* Minimal top-left module legend (solid translucent surface, no backdrop-blur over WebGL) */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5">
-        <div className="pointer-events-auto rounded-lg border border-slate-200/90 bg-white/95 px-3 py-2 shadow-sm">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700">
+        <div
+          className={`pointer-events-auto rounded-lg border border-slate-200/90 bg-white/95 shadow-sm ${
+            presenterMode ? 'px-4 py-2.5' : 'px-3 py-2'
+          }`}
+        >
+          <div
+            className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 ${
+              presenterMode ? 'text-sm font-medium' : 'text-xs'
+            }`}
+          >
             {module.legend.map((item) => (
               <span key={item.label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
+                  className={`inline-block rounded-sm shrink-0 ${
+                    presenterMode ? 'h-3 w-3' : 'h-2.5 w-2.5'
+                  }`}
                   style={{ backgroundColor: item.color }}
                   aria-hidden="true"
                 />
@@ -484,10 +574,12 @@ export function MathViewport3D({
         </div>
       </div>
 
-      {/* Subtle interaction hint (top-right, quiet unboxed text) */}
-      <div className="pointer-events-none absolute top-4 right-4 z-10 hidden sm:block rounded-md border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[11px] text-slate-600">
-        Kéo để xoay · Cuộn để thu phóng · Rê vào vectơ để xem nhãn
-      </div>
+      {/* Subtle interaction hint (hidden in presenter mode to keep projector screen clean) */}
+      {!presenterMode && (
+        <div className="pointer-events-none absolute top-4 right-4 z-10 hidden sm:block rounded-md border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[11px] text-slate-600">
+          Kéo để xoay · Cuộn để thu phóng · Rê vào vectơ để xem nhãn
+        </div>
+      )}
 
       {/* Collapsible bottom control dock */}
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex w-[min(640px,94%)] -translate-x-1/2 flex-col items-center">
@@ -577,4 +669,4 @@ export function MathViewport3D({
       </div>
     </div>
   );
-}
+});
