@@ -1,0 +1,6 @@
+{
+  "name": "Toán 3D — Đại số & Giải tích Đại học",
+  "description": "Nền tảng học toán trực quan 3D dành cho sinh viên năm nhất đại học: Đại số tuyến tính, Giải tích hàm một biến và Giải tích hàm nhiều biến với công thức số hóa KaTeX và mô phỏng tương tác.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,251 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+    --font-body: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.katex-display {
+  margin: 0.4em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+}
+
+.katex {
+  font-size: 1.02em;
+}
+
+/* Subtle architectural drafting ambient glow behind hero/overview */
+.studio-ambient {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(64% 48% at 78% 12%, rgba(29, 78, 216, 0.085) 0%, rgba(29, 78, 216, 0) 70%),
+    radial-gradient(50% 42% at 14% 20%, rgba(15, 118, 110, 0.075) 0%, rgba(15, 118, 110, 0) 68%),
+    radial-gradient(45% 40% at 88% 72%, rgba(180, 83, 9, 0.05) 0%, rgba(180, 83, 9, 0) 70%);
+}
+
+.drafting-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 72% at 50% 28%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 72% at 50% 28%, #000 35%, transparent 100%);
+}
+
+/* Subtle animated gradient accent text for hero focal phrase */
+.math-gradient-text {
+  background: linear-gradient(120deg, #0f172a 0%, #1d4ed8 46%, #0f766e 86%, #1d4ed8 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-drift 10s ease-in-out infinite;
+}
+
+@keyframes gradient-drift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Cursor-tracked radial spotlight overlay for interactive cards */
+.spotlight-card {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spot-color, rgba(29, 78, 216, 0.085)),
+    transparent 65%
+  );
+  z-index: 2;
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.spotlight-card:hover {
+  box-shadow:
+    0 18px 40px -22px rgba(15, 23, 42, 0.22),
+    0 4px 12px -4px rgba(15, 23, 42, 0.07);
+}
+
+/* Custom academic precision range slider with dynamic progress fill */
+input[type="range"].math-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--slider-accent, #1d4ed8) 0%,
+    var(--slider-accent, #1d4ed8) var(--slider-pct, 50%),
+    #cbd5e1 var(--slider-pct, 50%),
+    #cbd5e1 100%
+  );
+  outline: none;
+  cursor: pointer;
+  transition: filter 0.16s ease;
+}
+
+input[type="range"].math-slider:hover {
+  filter: brightness(0.97);
+}
+
+input[type="range"].math-slider:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--slider-accent, #1d4ed8) 26%, transparent);
+}
+
+input[type="range"].math-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--slider-accent, #1d4ed8);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease;
+}
+
+input[type="range"].math-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+}
+
+input[type="range"].math-slider:active::-webkit-slider-thumb {
+  transform: scale(1.26);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--slider-accent, #1d4ed8) 18%, transparent);
+}
+
+input[type="range"].math-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--slider-accent, #1d4ed8);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease;
+}
+
+input[type="range"].math-slider::-moz-range-thumb:hover {
+  transform: scale(1.18);
+}
+
+/* Micro-animation for completion checkmarks & metric updates */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes subtle-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-subtle-float {
+  animation: subtle-float 5.2s ease-in-out infinite;
+}
+
+/* Subtle scrollbar for concept panel */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Touch devices: keep cards flat & crisp */
+@media (hover: none), (pointer: coarse) {
+  .spotlight-card::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .math-gradient-text {
+    animation: none;
+    background-position: 20% 50%;
+  }
+  .animate-subtle-float,
+  .animate-check-pop {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
