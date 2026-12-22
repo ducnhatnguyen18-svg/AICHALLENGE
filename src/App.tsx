@@ -1,18 +1,56 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LogIn, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, LogIn, Moon, Search, Settings, Sun } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { AuthModal, type AuthModalTab } from './components/AuthModal';
-import { CustomLabWorkspace } from './components/CustomLabWorkspace';
+import type { AuthModalTab } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LabWorkspace, type LabChatContext } from './components/LabWorkspace';
-import { MathChatbot } from './components/MathChatbot';
-import { OmniboxModal } from './components/OmniboxModal';
+import type { LabChatContext } from './components/LabWorkspace';
 import { OverviewPage } from './components/OverviewPage';
-import { SettingsModal, type SettingsTab } from './components/SettingsModal';
+import type { SettingsTab } from './components/SettingsModal';
 import { StudentPollPage } from './components/StudentPollPage';
 import { SubjectPage } from './components/SubjectPage';
 import { useAppPreferences } from './contexts/AppContext';
 import { MODULE_MAP } from './data/curriculum';
+
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
+);
+const CustomLabWorkspace = lazy(() =>
+  import('./components/CustomLabWorkspace').then((m) => ({ default: m.CustomLabWorkspace })),
+);
+const LabWorkspace = lazy(() =>
+  import('./components/LabWorkspace').then((m) => ({ default: m.LabWorkspace })),
+);
+const MathChatbot = lazy(() =>
+  import('./components/MathChatbot').then((m) => ({ default: m.MathChatbot })),
+);
+const OmniboxModal = lazy(() =>
+  import('./components/OmniboxModal').then((m) => ({ default: m.OmniboxModal })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+
+function WorkspaceLoadingFallback({ label = 'Đang tải không gian 3D...' }: { label?: string }) {
+  return (
+    <div className="flex min-h-[360px] w-full items-center justify-center bg-[#F8FAFC] p-6">
+      <div className="flex w-full max-w-xs flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <Loader2 className="h-6 w-6 animate-spin text-blue-700" />
+        <p className="mt-3 text-xs font-medium text-slate-600">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function ModalLoadingFallback() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]">
+      <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-700 shadow-lg">
+        <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
+        <span>Đang tải...</span>
+      </div>
+    </div>
+  );
+}
 import type { QuickDemoPreset } from './data/remediations';
 import {
   deleteCustomLabFromStorage,
@@ -729,24 +767,26 @@ export default function App() {
                     setView({ kind: 'lab', moduleId: view.moduleId });
                   }}
                 >
-                  <LabWorkspace
-                    activeModuleId={view.moduleId}
-                    completedIds={completedIds}
-                    initialCameraPose={sharedCameraPose}
-                    presenterMode={presenterMode}
-                    openPackSignal={openPackSignal}
-                    onTogglePresenterMode={() => setPresenterMode((p) => !p)}
-                    onApplySceneActions={handleSceneActions}
-                    onSelectModule={handleOpenModule}
-                    onToggleCompleted={handleToggleCompleted}
-                    onContextChange={setChatContext}
-                    onSnapshotChange={handleSnapshotChange}
-                    onRecordQuizAttempt={handleRecordQuizAttempt}
-                    onRecordChallengeAttempt={handleRecordChallengeAttempt}
-                    onAskAI={handleAskAI}
-                    onOpenChat={handleOpenChat}
-                    sceneCommand={sceneCommand}
-                  />
+                  <Suspense fallback={<WorkspaceLoadingFallback label="Đang tải phòng thí nghiệm 3D..." />}>
+                    <LabWorkspace
+                      activeModuleId={view.moduleId}
+                      completedIds={completedIds}
+                      initialCameraPose={sharedCameraPose}
+                      presenterMode={presenterMode}
+                      openPackSignal={openPackSignal}
+                      onTogglePresenterMode={() => setPresenterMode((p) => !p)}
+                      onApplySceneActions={handleSceneActions}
+                      onSelectModule={handleOpenModule}
+                      onToggleCompleted={handleToggleCompleted}
+                      onContextChange={setChatContext}
+                      onSnapshotChange={handleSnapshotChange}
+                      onRecordQuizAttempt={handleRecordQuizAttempt}
+                      onRecordChallengeAttempt={handleRecordChallengeAttempt}
+                      onAskAI={handleAskAI}
+                      onOpenChat={handleOpenChat}
+                      sceneCommand={sceneCommand}
+                    />
+                  </Suspense>
                 </ErrorBoundary>
               )}
               {view.kind === 'custom-lab' && (
@@ -756,14 +796,16 @@ export default function App() {
                   description="Đã xảy ra lỗi khi hiển thị mô hình bài toán này. Bạn có thể quay lại hoặc mở bài toán khác."
                   onReset={() => setView({ kind: 'overview' })}
                 >
-                  <CustomLabWorkspace
-                    lab={view.lab}
-                    isSaved={savedLabs.some((item) => item.id === view.lab.id)}
-                    onBack={() => setView({ kind: 'overview' })}
-                    onToggleSave={handleToggleSaveCustomLab}
-                    onOpenOmnibox={() => handleOpenOmnibox()}
-                    onOpenLibrary={handleOpenLibrary}
-                  />
+                  <Suspense fallback={<WorkspaceLoadingFallback label="Đang tải Lab 3D tự tạo..." />}>
+                    <CustomLabWorkspace
+                      lab={view.lab}
+                      isSaved={savedLabs.some((item) => item.id === view.lab.id)}
+                      onBack={() => setView({ kind: 'overview' })}
+                      onToggleSave={handleToggleSaveCustomLab}
+                      onOpenOmnibox={() => handleOpenOmnibox()}
+                      onOpenLibrary={handleOpenLibrary}
+                    />
+                  </Suspense>
                 </ErrorBoundary>
               )}
             </motion.div>
@@ -803,13 +845,15 @@ export default function App() {
         )}
         {/* Global AI Math Tutor Drawer (hidden in Presenter Mode) */}
         {!hideTopChrome && (
-          <MathChatbot
-            isLabView={view.kind === 'lab' || view.kind === 'custom-lab'}
-            context={view.kind === 'lab' ? chatContext : null}
-            openSignal={chatOpenSignal}
-            onSceneActions={handleSceneActions}
-            onRestoreSnapshot={handleRestoreSnapshot}
-          />
+          <Suspense fallback={null}>
+            <MathChatbot
+              isLabView={view.kind === 'lab' || view.kind === 'custom-lab'}
+              context={view.kind === 'lab' ? chatContext : null}
+              openSignal={chatOpenSignal}
+              onSceneActions={handleSceneActions}
+              onRestoreSnapshot={handleRestoreSnapshot}
+            />
+          </Suspense>
         )}
 
         {/* Expired/invalid shared custom lab toast */}
@@ -827,32 +871,44 @@ export default function App() {
         )}
 
         {/* Global Ctrl+K Omnibox Modal */}
-        <OmniboxModal
-          open={omniboxOpen}
-          initialTab={omniboxTab}
-          initialPrompt={omniboxInitialPrompt}
-          savedLabs={savedLabs}
-          onClose={() => setOmniboxOpen(false)}
-          onOpenCustomLab={handleOpenCustomLab}
-          onDeleteLab={handleDeleteCustomLab}
-        />
+        {omniboxOpen && (
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <OmniboxModal
+              open={omniboxOpen}
+              initialTab={omniboxTab}
+              initialPrompt={omniboxInitialPrompt}
+              savedLabs={savedLabs}
+              onClose={() => setOmniboxOpen(false)}
+              onOpenCustomLab={handleOpenCustomLab}
+              onDeleteLab={handleDeleteCustomLab}
+            />
+          </Suspense>
+        )}
 
         {/* Global Auth Modal (Login / Register / Password Reset) */}
-        <AuthModal
-          open={authModalOpen}
-          initialTab={authModalTab}
-          onClose={() => setAuthModalOpen(false)}
-        />
+        {authModalOpen && (
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <AuthModal
+              open={authModalOpen}
+              initialTab={authModalTab}
+              onClose={() => setAuthModalOpen(false)}
+            />
+          </Suspense>
+        )}
 
         {/* Global Settings Modal (Theme / 3D Lab / AI / Account) */}
-        <SettingsModal
-          open={settingsOpen}
-          initialTab={settingsTab}
-          completedIds={completedIds}
-          savedLabsCount={savedLabs.length}
-          onClose={() => setSettingsOpen(false)}
-          onOpenAuth={handleOpenAuth}
-        />
+        {settingsOpen && (
+          <Suspense fallback={<ModalLoadingFallback />}>
+            <SettingsModal
+              open={settingsOpen}
+              initialTab={settingsTab}
+              completedIds={completedIds}
+              savedLabsCount={savedLabs.length}
+              onClose={() => setSettingsOpen(false)}
+              onOpenAuth={handleOpenAuth}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

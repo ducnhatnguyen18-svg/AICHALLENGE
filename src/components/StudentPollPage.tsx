@@ -116,8 +116,8 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-61px)] items-center justify-center bg-[#F8FAFC] px-4 py-8">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="flex min-h-[calc(100vh-61px)] items-center justify-center bg-[#F8FAFC] px-3 py-5 sm:px-4 sm:py-8">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         {loading ? (
           <div className="flex flex-col items-center py-12 text-slate-500">
             <Loader2 className="h-6 w-6 animate-spin text-blue-700" />
@@ -136,7 +136,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
               <button
                 type="button"
                 onClick={() => onOpenLab()}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white"
+                className="mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white"
               >
                 <span>Mở phòng thí nghiệm MathHelp</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -145,9 +145,9 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800">
-                <Radio className={`h-3.5 w-3.5 ${poll.closed ? '' : 'animate-pulse'}`} />
+                <Radio className={`h-3.5 w-3.5 shrink-0 ${poll.closed ? '' : 'animate-pulse'}`} />
                 <span>{poll.closed ? 'Đã chốt đáp án' : 'Trả lời trực tiếp'}</span>
               </span>
               <span className="font-mono text-xs text-slate-500">
@@ -155,7 +155,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
               </span>
             </div>
 
-            <h1 className="mt-4 font-display text-lg font-bold leading-snug text-slate-900">
+            <h1 className="mt-4 break-words font-display text-base font-bold leading-snug text-slate-900 sm:text-lg">
               {poll.question}
             </h1>
 
@@ -173,7 +173,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                     type="button"
                     disabled={poll.closed || submitting}
                     onClick={() => void handleVote(opt.id)}
-                    className={`relative w-full overflow-hidden rounded-xl border px-4 py-3.5 text-left transition-all active:scale-[0.99] ${
+                    className={`relative min-h-[48px] w-full overflow-hidden rounded-xl border px-3.5 py-3 text-left transition-all active:scale-[0.99] sm:px-4 sm:py-3.5 ${
                       isCorrect
                         ? 'border-emerald-400 bg-emerald-50/40'
                         : chosen
@@ -193,8 +193,8 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                         style={{ width: `${pct}%` }}
                       />
                     )}
-                    <div className="relative flex items-center justify-between gap-3 text-sm">
-                      <span className="flex items-center gap-2.5">
+                    <div className="relative flex items-center justify-between gap-2.5 text-sm sm:gap-3">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <span
                           className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold uppercase ${
                             isCorrect
@@ -206,7 +206,9 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                         >
                           {opt.id}
                         </span>
-                        <span className="font-medium text-slate-900">{opt.label}</span>
+                        <span className="min-w-0 break-words font-medium text-slate-900">
+                          {opt.label}
+                        </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs font-bold text-slate-800">
                         {isCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
@@ -262,7 +264,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                       : undefined,
                   )
                 }
-                className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
               >
                 <span>
                   {poll.remediation ? 'Mở mô hình 3D để tự xoay kiểm chứng' : 'Mở MathHelp 3D'}

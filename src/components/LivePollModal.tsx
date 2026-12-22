@@ -169,7 +169,7 @@ export function LivePollModal({
   return (
     <AnimatePresence>
       {open && poll && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
           <motion.button
             type="button"
             aria-label="Đóng bảng bình chọn"
@@ -188,10 +188,10 @@ export function LivePollModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl md:grid-cols-[290px_1fr]"
+            className="relative z-10 my-auto grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl md:grid-cols-[290px_1fr]"
           >
             {/* Left QR column */}
-            <div className="flex flex-col items-center justify-between border-b border-slate-200 bg-slate-50 p-6 md:border-r md:border-b-0">
+            <div className="flex flex-col items-center justify-between border-b border-slate-200 bg-slate-50 p-4 sm:p-6 md:border-r md:border-b-0">
               <div className="w-full text-center">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-800">
                   <Radio className={`h-3.5 w-3.5 ${poll.closed ? '' : 'animate-pulse'}`} />
@@ -211,7 +211,7 @@ export function LivePollModal({
                 <QrCodeImage
                   value={pollLink}
                   alt="Mã QR tham gia câu hỏi nhanh"
-                  className="h-56 w-56 rounded-md"
+                  className="h-44 w-44 rounded-md sm:h-56 sm:w-56"
                 />
                 <span className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-slate-500 group-hover:text-slate-800">
                   <Maximize2 className="h-3 w-3" />
@@ -228,10 +228,10 @@ export function LivePollModal({
                 <button
                   type="button"
                   onClick={() => void handleCopyPollLink()}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copied ? 'Đã chép link bình chọn!' : `Sao chép link (#${poll.id})`}</span>
+                  <span className="break-words">{copied ? 'Đã chép link bình chọn!' : `Sao chép link (#${poll.id})`}</span>
                 </button>
                 {isDevLink && (
                   <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] leading-snug text-amber-900">
@@ -242,16 +242,16 @@ export function LivePollModal({
             </div>
 
             {/* Right Question & Live Bars column */}
-            <div className="flex flex-col p-6">
-              <div className="flex items-start justify-between gap-4">
-                <h2 className="font-display text-lg font-bold leading-snug text-slate-900">
+            <div className="flex min-w-0 flex-col p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="min-w-0 break-words font-display text-base font-bold leading-snug text-slate-900 sm:text-lg">
                   {poll.question}
                 </h2>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Đóng"
-                  className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                  className="-mt-1.5 -mr-1.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -299,14 +299,18 @@ export function LivePollModal({
                           >
                             {opt.id}
                           </span>
-                          <span className="font-medium text-slate-900">{opt.label}</span>
+                          <span className="min-w-0 break-words font-medium text-slate-900">
+                            {opt.label}
+                          </span>
                           {isCorrect && (
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                           )}
                         </div>
-                        <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-slate-900">
+                        <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-slate-900 sm:text-sm">
                           {pct}%{' '}
-                          <span className="text-xs font-normal text-slate-500">({opt.votes})</span>
+                          <span className="text-[11px] font-normal text-slate-500 sm:text-xs">
+                            ({opt.votes})
+                          </span>
                         </span>
                       </div>
                     </div>
@@ -369,13 +373,13 @@ export function LivePollModal({
                 </div>
               )}
 
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+              <div className="mt-5 flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void sendControl({ closed: !poll.closed })}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 sm:flex-initial"
                   >
                     {poll.closed ? (
                       <>
@@ -396,7 +400,7 @@ export function LivePollModal({
                     onClick={() =>
                       void sendControl({ revealAnswer: !poll.revealAnswer, closed: true })
                     }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:flex-initial"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     <span>{poll.revealAnswer ? 'Ẩn đáp án' : 'Hiện đáp án & bẫy sai'}</span>
@@ -441,7 +445,7 @@ export function LivePollModal({
                           ? `Sửa sai kèm Bóng Ma 3D: ${matchedGhost.title}`
                           : rem.label || 'Sửa sai ngay trên mô hình 3D'
                       }
-                      className="inline-flex max-w-[290px] items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
+                      className="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 sm:w-auto sm:max-w-[290px]"
                     >
                       {matchedGhost ? (
                         <Ghost className="h-3.5 w-3.5 shrink-0" />
@@ -485,7 +489,7 @@ export function LivePollModal({
               <button
                 type="button"
                 onClick={() => setZoomed(false)}
-                className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                className="mt-6 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />
                 <span>Thu nhỏ</span>

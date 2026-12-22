@@ -1,4 +1,4 @@
-import { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   Ghost,
   HelpCircle,
   Lightbulb,
+  Loader2,
   Menu,
   MessageSquareText,
   PenLine,
@@ -44,11 +45,16 @@ import type {
 import { useAppPreferences } from '../contexts/AppContext';
 import { AnnotationOverlay } from './AnnotationOverlay';
 import { ErrorBoundary } from './ErrorBoundary';
-import { InstructorPackModal } from './InstructorPackModal';
-import { LivePollModal } from './LivePollModal';
 import { MathFormula } from './MathFormula';
 import { MathViewport3D, type MathViewport3DHandle } from './MathViewport3D';
 import { ShareQrModal } from './ShareQrModal';
+
+const InstructorPackModal = lazy(() =>
+  import('./InstructorPackModal').then((m) => ({ default: m.InstructorPackModal })),
+);
+const LivePollModal = lazy(() =>
+  import('./LivePollModal').then((m) => ({ default: m.LivePollModal })),
+);
 
 export interface LabChatContext {
   moduleId: ModuleId;
@@ -1979,25 +1985,51 @@ export function LabWorkspace({
         onClose={() => setShareOpen(false)}
       />
 
-      <InstructorPackModal
-        open={packOpen}
-        currentModuleId={mod.id}
-        pack={lecturePack}
-        onPackGenerated={setLecturePack}
-        onApplyPreset={handleApplyInstructorPreset}
-        onLaunchLivePoll={handleLaunchPollFromPack}
-        onPinStoryboard={handlePinStoryboard}
-        onClose={() => setPackOpen(false)}
-      />
+      {packOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]">
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-700 shadow-lg">
+                <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
+                <span>Đang tải...</span>
+              </div>
+            </div>
+          }
+        >
+          <InstructorPackModal
+            open={packOpen}
+            currentModuleId={mod.id}
+            pack={lecturePack}
+            onPackGenerated={setLecturePack}
+            onApplyPreset={handleApplyInstructorPreset}
+            onLaunchLivePoll={handleLaunchPollFromPack}
+            onPinStoryboard={handlePinStoryboard}
+            onClose={() => setPackOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <LivePollModal
-        open={pollOpen}
-        poll={activePoll}
-        ownerToken={pollOwnerToken}
-        onPollUpdate={handlePollUpdate}
-        onApplyRemediation={handleApplyRemediation}
-        onClose={() => setPollOpen(false)}
-      />
+      {pollOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]">
+              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-700 shadow-lg">
+                <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
+                <span>Đang tải...</span>
+              </div>
+            </div>
+          }
+        >
+          <LivePollModal
+            open={pollOpen}
+            poll={activePoll}
+            ownerToken={pollOwnerToken}
+            onPollUpdate={handlePollUpdate}
+            onApplyRemediation={handleApplyRemediation}
+            onClose={() => setPollOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
