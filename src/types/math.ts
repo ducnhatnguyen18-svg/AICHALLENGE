@@ -67,6 +67,20 @@ export interface TheoryBlock {
   latex?: string;
 }
 
+export interface MisconceptionGhost {
+  id: string;
+  title: string;
+  wrongOptionIds?: string[];
+  wrongLabel: string;
+  trueLabel: string;
+  wrongFormulaLatex: string;
+  trueFormulaLatex: string;
+  explanation: string;
+  deltaMetricLabel: string;
+  recommendedParams?: ParamValues;
+  recommendedCamera?: 'default' | 'top' | 'front';
+}
+
 export interface ModuleDef {
   id: ModuleId;
   subjectId: SubjectId;
@@ -91,6 +105,7 @@ export interface ModuleDef {
   examTip: string;
   quiz: QuizQuestion;
   legend: { label: string; color: string }[];
+  misconceptions?: MisconceptionGhost[];
 }
 
 export interface SubjectDef {

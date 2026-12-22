@@ -10,6 +10,7 @@ import {
   Layers,
   Loader2,
   Play,
+  Presentation,
   Radio,
   Sparkles,
   X,
@@ -21,6 +22,7 @@ import type {
   InstructorLecturePack,
   InstructorPreset,
   InstructorQuizItem,
+  StoryboardStep,
 } from '../types/instructor';
 import type { ModuleId } from '../types/math';
 
@@ -31,6 +33,7 @@ interface InstructorPackModalProps {
   onPackGenerated: (pack: InstructorLecturePack) => void;
   onApplyPreset: (preset: InstructorPreset) => void;
   onLaunchLivePoll: (quizItem: InstructorQuizItem, remediationPreset?: InstructorPreset) => void;
+  onPinStoryboard?: (steps: StoryboardStep[]) => void;
   onClose: () => void;
 }
 
@@ -74,6 +77,7 @@ export function InstructorPackModal({
   onPackGenerated,
   onApplyPreset,
   onLaunchLivePoll,
+  onPinStoryboard,
   onClose,
 }: InstructorPackModalProps) {
   const [text, setText] = useState('');
@@ -382,10 +386,49 @@ export function InstructorPackModal({
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-600">{pack.topicSummary}</p>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>~{pack.estimatedMinutes} phút</span>
-                        </span>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">
+                            <Clock className="h-3.5 w-3.5" />
+                            <span>~{pack.estimatedMinutes} phút</span>
+                          </span>
+                          {onPinStoryboard && pack.presets.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const steps: StoryboardStep[] = pack.presets
+                                  .slice(0, 4)
+                                  .map((preset, idx) => {
+                                    const scriptSec = pack.lectureScript[idx];
+                                    const linkedQuiz =
+                                      pack.quiz.find((q) => q.remediationPresetIndex === idx) ??
+                                      pack.quiz[idx];
+                                    return {
+                                      id: `sb-${preset.id}-${idx}`,
+                                      title: preset.label,
+                                      note:
+                                        scriptSec?.talkingPoints ||
+                                        preset.description ||
+                                        '',
+                                      moduleId: preset.moduleId,
+                                      params: preset.params,
+                                      customFormula: preset.customFormula,
+                                      camera: preset.camera,
+                                      playAnimation: preset.playAnimation,
+                                      pollQuiz: linkedQuiz,
+                                    };
+                                  });
+                                onPinStoryboard(steps);
+                                onClose();
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+                            >
+                              <Presentation className="h-3.5 w-3.5 text-amber-300" />
+                              <span>
+                                Ghim vào Trình chiếu ({Math.min(4, pack.presets.length)} bước)
+                              </span>
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="mt-3 grid grid-cols-3 rounded-lg bg-slate-100 p-1">

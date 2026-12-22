@@ -5,9 +5,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Ghost,
   HelpCircle,
   Lightbulb,
   Menu,
+  MessageSquareText,
   PenLine,
   Presentation,
   QrCode,
@@ -20,6 +22,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { CHALLENGES_BY_MODULE, type ManipulativeChallenge } from '../data/challenges';
 import { MODULE_MAP, SUBJECTS, SUBJECT_MAP, getModulesBySubject } from '../data/curriculum';
+import { MODULE_REMEDIATIONS } from '../data/remediations';
 import { parseMathFormula } from '../lib/formulaParser';
 import { getLiveMetrics } from '../lib/mathEngine';
 import type {
@@ -29,10 +32,18 @@ import type {
   InstructorQuizItem,
   LivePollSnapshot,
   SharedSceneState,
+  StoryboardStep,
 } from '../types/instructor';
 import { ControlDef, ModuleId, ParamValues } from '../types/math';
-import type { CameraPreset, SceneActionCommand, SceneActionPayload } from '../types/sceneActions';
+import type {
+  CameraPreset,
+  SceneActionCommand,
+  SceneActionPayload,
+  SceneSnapshot,
+} from '../types/sceneActions';
+import { useAppPreferences } from '../contexts/AppContext';
 import { AnnotationOverlay } from './AnnotationOverlay';
+import { ErrorBoundary } from './ErrorBoundary';
 import { InstructorPackModal } from './InstructorPackModal';
 import { LivePollModal } from './LivePollModal';
 import { MathFormula } from './MathFormula';
@@ -53,12 +64,17 @@ interface LabWorkspaceProps {
   sceneCommand?: SceneActionCommand | null;
   initialCameraPose?: { id: number; pose: CameraPose } | null;
   presenterMode?: boolean;
+  openPackSignal?: number;
   onTogglePresenterMode?: () => void;
   onApplySceneActions?: (actions: SceneActionPayload[]) => void;
   onSelectModule: (id: ModuleId) => void;
   onToggleCompleted: (id: ModuleId) => void;
   onContextChange?: (ctx: LabChatContext) => void;
+  onSnapshotChange?: (snapshot: SceneSnapshot) => void;
+  onRecordQuizAttempt?: (moduleId: ModuleId, isCorrect: boolean) => void;
+  onRecordChallengeAttempt?: (moduleId: ModuleId, solved: boolean) => void;
   onAskAI?: (prompt: string) => void;
+  onOpenChat?: () => void;
 }
 
 type DeckTab = 'controls' | 'theory' | 'quiz';
@@ -84,12 +100,17 @@ export function LabWorkspace({
   sceneCommand,
   initialCameraPose,
   presenterMode = false,
+  openPackSignal = 0,
   onTogglePresenterMode,
   onApplySceneActions,
   onSelectModule,
   onToggleCompleted,
   onContextChange,
+  onSnapshotChange,
+  onRecordQuizAttempt,
+  onRecordChallengeAttempt,
   onAskAI,
+  onOpenChat,
 }: LabWorkspaceProps) {
   const mod = MODULE_MAP[activeModuleId];
   const subject = SUBJECT_MAP[mod.subjectId];
@@ -102,7 +123,33 @@ export function LabWorkspace({
     [mod.id],
   );
 
-  const [params, setParams] = useState<ParamValues>(() => ({ ...mod.defaultParams }));
+  // Scope params synchronously to moduleId so switching modules NEVER renders a stale frame
+  const [paramState, setParamState] = useState<{ moduleId: ModuleId; values: ParamValues }>(() => ({
+    moduleId: mod.id,
+    values: { ...mod.defaultParams },
+  }));
+  const params = useMemo(
+    () =>
+      paramState.moduleId === mod.id
+        ? { ...mod.defaultParams, ...paramState.values }
+        : { ...mod.defaultParams },
+    [paramState, mod.id, mod.defaultParams],
+  );
+  const setParams = useCallback(
+    (updater: ParamValues | ((prev: ParamValues) => ParamValues)) => {
+      setParamState((prev) => {
+        const base =
+          prev.moduleId === mod.id
+            ? { ...mod.defaultParams, ...prev.values }
+            : { ...mod.defaultParams };
+        const nextValues = typeof updater === 'function' ? updater(base) : updater;
+        return { moduleId: mod.id, values: nextValues };
+      });
+    },
+    [mod.id, mod.defaultParams],
+  );
+
+  const { settings } = useAppPreferences();
   const [deckTab, setDeckTab] = useState<DeckTab>('controls');
   const [practiceMode, setPracticeMode] = useState<PracticeMode>(
     moduleChallenges.length > 0 ? 'challenge' : 'mcq',
@@ -135,14 +182,29 @@ export function LabWorkspace({
   const [pollLaunching, setPollLaunching] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
   const [annotateOn, setAnnotateOn] = useState(false);
+  const [storyboard, setStoryboard] = useState<StoryboardStep[]>([]);
+  const [storyboardIdx, setStoryboardIdx] = useState(0);
+
+  // Misconception Ghost Overlay state
+  const [activeGhostId, setActiveGhostId] = useState<string | null>(null);
+  const [ghostOpacity, setGhostOpacity] = useState(0.85);
+  const [ghostOnly, setGhostOnly] = useState(false);
 
   const lastAppliedCmdIdRef = useRef<number>(0);
+  const lastPackSignalRef = useRef<number>(0);
+  const recordedSolvedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!presenterMode) {
       setAnnotateOn(false);
     }
   }, [presenterMode]);
+
+  useEffect(() => {
+    if (!openPackSignal || openPackSignal === lastPackSignalRef.current) return;
+    lastPackSignalRef.current = openPackSignal;
+    setPackOpen(true);
+  }, [openPackSignal]);
 
   const applyCommandOntoState = useCallback(
     (baseParams: ParamValues, cmd: SceneActionCommand, targetModId: ModuleId) => {
@@ -172,17 +234,27 @@ export function LabWorkspace({
         }
       }
 
-      setParams(nextParams);
+      setParamState({ moduleId: targetModId, values: nextParams });
 
-      if (cmd.customFormula && (targetMod.subjectId === 'calculus-1' || targetMod.subjectId === 'calculus-2')) {
-        const isC2 = targetMod.subjectId === 'calculus-2';
-        const parsed = parseMathFormula(cmd.customFormula, isC2);
-        setCustomDraft(cmd.customFormula);
-        if (parsed.ok) {
-          setCustomFormula(cmd.customFormula);
+      if (
+        typeof cmd.customFormula === 'string' &&
+        (targetMod.subjectId === 'calculus-1' || targetMod.subjectId === 'calculus-2')
+      ) {
+        const trimmed = cmd.customFormula.trim();
+        if (!trimmed) {
+          setCustomDraft('');
+          setCustomFormula('');
           setFormulaError(null);
         } else {
-          setFormulaError(parsed.error);
+          const isC2 = targetMod.subjectId === 'calculus-2';
+          const parsed = parseMathFormula(trimmed, isC2);
+          setCustomDraft(trimmed);
+          if (parsed.ok) {
+            setCustomFormula(trimmed);
+            setFormulaError(null);
+          } else {
+            setFormulaError(parsed.error);
+          }
         }
       }
 
@@ -194,6 +266,20 @@ export function LabWorkspace({
         setIsPlaying(cmd.playAnimation);
       } else if (cmd.params && cmd.playAnimation === undefined) {
         setIsPlaying(false);
+      }
+
+      if (cmd.ghostAction === 'hide') {
+        setActiveGhostId(null);
+        setGhostOnly(false);
+      } else if (typeof cmd.ghostId === 'string' && cmd.ghostId.trim()) {
+        const gid = cmd.ghostId.trim();
+        if (targetMod.misconceptions?.some((m) => m.id === gid)) {
+          setActiveGhostId(gid);
+          setGhostOnly(false);
+        }
+      } else if (cmd.ghostId === null) {
+        setActiveGhostId(null);
+        setGhostOnly(false);
       }
 
       if (cmd.params || cmd.customFormula) {
@@ -213,6 +299,8 @@ export function LabWorkspace({
     setIsPlaying(false);
     setActiveChallengeId(null);
     setShowChallengeHint(false);
+    setActiveGhostId(null);
+    setGhostOnly(false);
     setPracticeMode((CHALLENGES_BY_MODULE[mod.id] ?? []).length > 0 ? 'challenge' : 'mcq');
 
     if (
@@ -258,14 +346,21 @@ export function LabWorkspace({
       }
       return next;
     });
-    if (sceneCommand.customFormula && supportsCustomFormula) {
-      const parsed = parseMathFormula(sceneCommand.customFormula, isCalculus2);
-      setCustomDraft(sceneCommand.customFormula);
-      if (parsed.ok) {
-        setCustomFormula(sceneCommand.customFormula);
+    if (typeof sceneCommand.customFormula === 'string' && supportsCustomFormula) {
+      const trimmed = sceneCommand.customFormula.trim();
+      if (!trimmed) {
+        setCustomDraft('');
+        setCustomFormula('');
         setFormulaError(null);
       } else {
-        setFormulaError(parsed.error);
+        const parsed = parseMathFormula(trimmed, isCalculus2);
+        setCustomDraft(trimmed);
+        if (parsed.ok) {
+          setCustomFormula(trimmed);
+          setFormulaError(null);
+        } else {
+          setFormulaError(parsed.error);
+        }
       }
     }
     if (sceneCommand.camera) {
@@ -276,10 +371,23 @@ export function LabWorkspace({
     } else if (sceneCommand.params && sceneCommand.playAnimation === undefined) {
       setIsPlaying(false);
     }
+    if (sceneCommand.ghostAction === 'hide') {
+      setActiveGhostId(null);
+      setGhostOnly(false);
+    } else if (typeof sceneCommand.ghostId === 'string' && sceneCommand.ghostId.trim()) {
+      const gid = sceneCommand.ghostId.trim();
+      if (mod.misconceptions?.some((m) => m.id === gid)) {
+        setActiveGhostId(gid);
+        setGhostOnly(false);
+      }
+    } else if (sceneCommand.ghostId === null) {
+      setActiveGhostId(null);
+      setGhostOnly(false);
+    }
     if (sceneCommand.params || sceneCommand.customFormula) {
       setDeckTab('controls');
     }
-  }, [sceneCommand, mod.id, mod.hasAnimation, supportsCustomFormula, isCalculus2]);
+  }, [sceneCommand, mod.id, mod.hasAnimation, mod.misconceptions, supportsCustomFormula, isCalculus2]);
 
   // Smooth parameter animation loop when user hits Play
   useEffect(() => {
@@ -288,7 +396,7 @@ export function LabWorkspace({
     let last = performance.now();
 
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, (now - last) / 1000) * settings.animationSpeed;
       last = now;
       setParams((prev) => {
         if (mod.id === 'la-transform' || mod.id === 'la-eigen' || mod.id === 'la-orthogonal') {
@@ -317,7 +425,7 @@ export function LabWorkspace({
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, mod.id, mod.hasAnimation]);
+  }, [isPlaying, mod.id, mod.hasAnimation, settings.animationSpeed]);
 
   const { metrics, liveLatex } = useMemo(
     () => getLiveMetrics(mod.id, params, supportsCustomFormula ? customFormula : undefined),
@@ -338,6 +446,17 @@ export function LabWorkspace({
       metricsSummary,
     });
   }, [onContextChange, isPlaying, mod.id, mod.code, mod.title, subject.shortTitle, customFormula, liveLatex, metrics]);
+
+  // Report live snapshot for AI 3D action undo support
+  useEffect(() => {
+    if (!onSnapshotChange) return;
+    onSnapshotChange({
+      moduleId: mod.id,
+      params: { ...params },
+      customFormula: supportsCustomFormula ? customFormula : undefined,
+      ghostId: activeGhostId,
+    });
+  }, [onSnapshotChange, mod.id, params, supportsCustomFormula, customFormula, activeGhostId]);
 
   const applyCustomFormula = (raw: string) => {
     const trimmed = raw.trim();
@@ -405,15 +524,28 @@ export function LabWorkspace({
     setSolvedChallengeIds((prev) =>
       prev.includes(activeChallenge.id) ? prev : [...prev, activeChallenge.id],
     );
+    if (!recordedSolvedRef.current.has(activeChallenge.id)) {
+      recordedSolvedRef.current.add(activeChallenge.id);
+      onRecordChallengeAttempt?.(mod.id, true);
+    }
     if (!isCompleted) {
       onToggleCompleted(mod.id);
     }
-  }, [activeChallenge, activeChallengeStatus?.passed, isCompleted, mod.id, onToggleCompleted]);
+  }, [
+    activeChallenge,
+    activeChallengeStatus?.passed,
+    isCompleted,
+    mod.id,
+    onToggleCompleted,
+    onRecordChallengeAttempt,
+  ]);
 
   const startChallenge = (challenge: ManipulativeChallenge) => {
     setIsPlaying(false);
     setShowChallengeHint(false);
     setActiveChallengeId(challenge.id);
+    recordedSolvedRef.current.delete(challenge.id);
+    onRecordChallengeAttempt?.(mod.id, false);
     if (challenge.clearCustomFormula) {
       clearCustomFormula();
     }
@@ -430,8 +562,10 @@ export function LabWorkspace({
   };
 
   const handleSelectQuiz = (optId: string) => {
+    const isCorrect = optId === mod.quiz.correctId;
     setSelectedOpt(optId);
-    if (optId === mod.quiz.correctId && !isCompleted) {
+    onRecordQuizAttempt?.(mod.id, isCorrect);
+    if (isCorrect && !isCompleted) {
       onToggleCompleted(mod.id);
     }
   };
@@ -443,10 +577,11 @@ export function LabWorkspace({
       params,
       customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
       cameraPose: pose ?? undefined,
+      ghostId: activeGhostId ?? undefined,
     });
     setShareHasPose(Boolean(pose));
     setShareOpen(true);
-  }, [mod.id, params, supportsCustomFormula, customFormula]);
+  }, [mod.id, params, supportsCustomFormula, customFormula, activeGhostId]);
 
   const handleApplyInstructorPreset = useCallback(
     (preset: InstructorPreset) => {
@@ -485,6 +620,8 @@ export function LabWorkspace({
         params?: ParamValues;
         customFormula?: string;
         camera?: CameraPreset;
+        playAnimation?: boolean;
+        ghostId?: string;
         label?: string;
       };
     }) => {
@@ -521,6 +658,7 @@ export function LabWorkspace({
 
   const handleLaunchPollFromPack = useCallback(
     (quizItem: InstructorQuizItem, remediationPreset?: InstructorPreset) => {
+      const fallbackRem = MODULE_REMEDIATIONS[remediationPreset?.moduleId ?? mod.id];
       void handleLaunchPoll({
         question: quizItem.question,
         options: quizItem.options,
@@ -530,19 +668,25 @@ export function LabWorkspace({
         remediation: remediationPreset
           ? {
               moduleId: remediationPreset.moduleId,
-              params: remediationPreset.params,
+              params: remediationPreset.params ?? fallbackRem?.params,
               customFormula: remediationPreset.customFormula,
-              camera: remediationPreset.camera,
+              camera: remediationPreset.camera ?? fallbackRem?.camera,
+              playAnimation: remediationPreset.playAnimation ?? fallbackRem?.playAnimation,
+              ghostId: fallbackRem?.ghostId,
               label: remediationPreset.label,
             }
           : {
-              moduleId: mod.id,
-              params,
-              customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
+              moduleId: fallbackRem.moduleId,
+              params: fallbackRem.params,
+              customFormula: fallbackRem.customFormula,
+              camera: fallbackRem.camera,
+              playAnimation: fallbackRem.playAnimation,
+              ghostId: fallbackRem.ghostId,
+              label: fallbackRem.label,
             },
       });
     },
-    [handleLaunchPoll, mod.id, params, supportsCustomFormula, customFormula],
+    [handleLaunchPoll, mod.id],
   );
 
   const handleLaunchPollFromModule = useCallback(() => {
@@ -560,6 +704,7 @@ export function LabWorkspace({
       )
       .slice(0, 4);
     if (options.length < 2) return;
+    const rem = MODULE_REMEDIATIONS[mod.id];
     void handleLaunchPoll({
       question: mod.quiz.question,
       options,
@@ -567,12 +712,73 @@ export function LabWorkspace({
       explanation: mod.quiz.explanation,
       commonTrap: mod.examTip,
       remediation: {
-        moduleId: mod.id,
-        params,
-        customFormula: supportsCustomFormula && customFormula ? customFormula : undefined,
+        moduleId: rem.moduleId,
+        params: rem.params,
+        customFormula: rem.customFormula,
+        camera: rem.camera,
+        playAnimation: rem.playAnimation,
+        ghostId: rem.ghostId,
+        label: rem.label,
       },
     });
-  }, [handleLaunchPoll, mod, params, supportsCustomFormula, customFormula]);
+  }, [handleLaunchPoll, mod]);
+
+  const handleApplyStoryboardStep = useCallback(
+    (step: StoryboardStep) => {
+      const action: SceneActionPayload = {
+        moduleId: step.moduleId,
+        params: step.params,
+        customFormula: step.customFormula ?? '',
+        camera: step.camera,
+        playAnimation: step.playAnimation,
+      };
+      if (onApplySceneActions) {
+        onApplySceneActions([action]);
+      } else {
+        if (step.moduleId !== mod.id) onSelectModule(step.moduleId);
+        if (step.params) setParams((prev) => ({ ...prev, ...step.params }));
+      }
+    },
+    [onApplySceneActions, mod.id, onSelectModule, setParams],
+  );
+
+  const handlePinStoryboard = useCallback(
+    (steps: StoryboardStep[]) => {
+      if (steps.length === 0) return;
+      setStoryboard(steps);
+      setStoryboardIdx(0);
+      handleApplyStoryboardStep(steps[0]);
+      if (!presenterMode) {
+        onTogglePresenterMode?.();
+      }
+    },
+    [handleApplyStoryboardStep, presenterMode, onTogglePresenterMode],
+  );
+
+  const goStoryboardStep = useCallback(
+    (nextIndex: number) => {
+      if (storyboard.length === 0) return;
+      const clamped = Math.max(0, Math.min(storyboard.length - 1, nextIndex));
+      setStoryboardIdx(clamped);
+      handleApplyStoryboardStep(storyboard[clamped]);
+    },
+    [storyboard, handleApplyStoryboardStep],
+  );
+
+  // Keyboard arrow navigation for Presenter Mode Storyboard slides
+  useEffect(() => {
+    if (!presenterMode || storyboard.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowRight') {
+        goStoryboardStep(storyboardIdx + 1);
+      } else if (e.key === 'ArrowLeft') {
+        goStoryboardStep(storyboardIdx - 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [presenterMode, storyboard.length, storyboardIdx, goStoryboardStep]);
 
   const handlePollUpdate = useCallback((updated: LivePollSnapshot) => {
     setActivePoll(updated);
@@ -584,6 +790,8 @@ export function LabWorkspace({
       params?: ParamValues;
       customFormula?: string;
       camera?: CameraPreset;
+      playAnimation?: boolean;
+      ghostId?: string;
     }) => {
       if (onApplySceneActions) {
         onApplySceneActions([
@@ -592,10 +800,14 @@ export function LabWorkspace({
             params: rem.params,
             customFormula: rem.customFormula,
             camera: rem.camera,
+            playAnimation: rem.playAnimation,
+            ghostId: rem.ghostId,
+            ghostAction: rem.ghostId ? 'show' : undefined,
           },
         ]);
       } else {
         onSelectModule(rem.moduleId);
+        if (rem.ghostId) setActiveGhostId(rem.ghostId);
       }
     },
     [onApplySceneActions, onSelectModule],
@@ -762,29 +974,52 @@ export function LabWorkspace({
           presenterMode ? 'h-full w-full' : 'h-[52vh] min-h-[340px] lg:h-full'
         }`}
       >
-        <MathViewport3D
-          ref={viewportRef}
-          module={mod}
-          params={params}
-          customFormula={supportsCustomFormula ? customFormula : undefined}
-          isPlaying={isPlaying}
-          presenterMode={presenterMode}
-          cameraSignal={cameraSignal}
-          cameraPoseSignal={initialCameraPose}
-          onTogglePlay={() => setIsPlaying((p) => !p)}
-          onResetParams={() => {
+        <ErrorBoundary
+          compact
+          resetKey={mod.id}
+          title="Không thể hiển thị mô hình 3D"
+          description="Mô phỏng vừa gặp sự cố cục bộ. Nhấn Đặt lại mô phỏng để khôi phục góc nhìn và tham số mặc định."
+          onReset={() => {
             setIsPlaying(false);
             setParams({ ...mod.defaultParams });
             clearCustomFormula();
           }}
-        />
+        >
+          <MathViewport3D
+            ref={viewportRef}
+            module={mod}
+            params={params}
+            customFormula={supportsCustomFormula ? customFormula : undefined}
+            isPlaying={isPlaying}
+            presenterMode={presenterMode}
+            cameraSignal={cameraSignal}
+            cameraPoseSignal={initialCameraPose}
+            activeGhostId={activeGhostId}
+            ghostOpacity={ghostOpacity}
+            ghostOnly={ghostOnly}
+            onSelectGhost={(gid) => {
+              setActiveGhostId(gid);
+              if (!gid) setGhostOnly(false);
+            }}
+            onChangeGhostOpacity={setGhostOpacity}
+            onToggleGhostOnly={() => setGhostOnly((prev) => !prev)}
+            onTogglePlay={() => setIsPlaying((p) => !p)}
+            onResetParams={() => {
+              setIsPlaying(false);
+              setParams({ ...mod.defaultParams });
+              setActiveGhostId(null);
+              setGhostOnly(false);
+              clearCustomFormula();
+            }}
+          />
+        </ErrorBoundary>
 
         {/* Presenter Mode Drawing Annotation Canvas */}
         <AnnotationOverlay active={Boolean(presenterMode && annotateOn)} />
 
         {/* Presenter Mode Top-Center Compact Control Bar */}
         {presenterMode && (
-          <div className="absolute top-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-300 bg-white/95 p-1.5 shadow-lg">
+          <div className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white/95 p-1.5 shadow-lg sm:top-4">
             <button
               type="button"
               onClick={() => setAnnotateOn((v) => !v)}
@@ -854,33 +1089,122 @@ export function LabWorkspace({
             </div>
           </div>
         )}
+
+        {/* Presenter Mode Interactive Storyboard Slide Card */}
+        {presenterMode && storyboard.length > 0 && storyboard[storyboardIdx] && (
+          <div className="pointer-events-auto absolute right-4 bottom-24 z-20 hidden w-[340px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-300 bg-white/95 p-4 shadow-xl md:bottom-20 sm:flex">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="font-mono text-[11px] font-bold text-amber-700">
+                  Kịch bản {storyboardIdx + 1}/{storyboard.length}
+                </span>
+                <h3 className="mt-0.5 truncate font-display text-sm font-bold text-slate-900">
+                  {storyboard[storyboardIdx].title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStoryboard([])}
+                title="Đóng kịch bản trình chiếu"
+                aria-label="Đóng kịch bản trình chiếu"
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {storyboard[storyboardIdx].note && (
+              <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-600">
+                {storyboard[storyboardIdx].note}
+              </p>
+            )}
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={storyboardIdx <= 0}
+                  onClick={() => goStoryboardStep(storyboardIdx - 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Trước</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={storyboardIdx >= storyboard.length - 1}
+                  onClick={() => goStoryboardStep(storyboardIdx + 1)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <span>Bước tiếp</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {storyboard[storyboardIdx].pollQuiz && (
+                <button
+                  type="button"
+                  disabled={pollLaunching}
+                  onClick={() => {
+                    const step = storyboard[storyboardIdx];
+                    if (!step.pollQuiz) return;
+                    handleLaunchPollFromPack(step.pollQuiz, {
+                      id: step.id,
+                      label: step.title,
+                      description: step.note,
+                      moduleId: step.moduleId,
+                      params: step.params,
+                      customFormula: step.customFormula,
+                      camera: step.camera,
+                      playAnimation: step.playAnimation,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 transition-colors hover:bg-blue-100 whitespace-nowrap"
+                >
+                  <Radio className="h-3 w-3" />
+                  <span>Poll QR</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Control & Concept Deck */}
       {!presenterMode && (
       <aside className="flex h-[48vh] w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:h-full lg:w-[376px] lg:border-t-0 lg:border-l">
         {/* Module Header */}
-        <div className="border-b border-slate-200 px-5 py-4">
+        <div className="border-b border-slate-200 px-5 py-3.5">
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
+            <span className="truncate">
               <span className="font-mono font-semibold tabular-nums" style={{ color: subject.accentHex }}>
                 Bài {mod.code}
               </span>
               <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
               <span>{subject.shortTitle}</span>
             </span>
-            <button
-              type="button"
-              onClick={() => onToggleCompleted(mod.id)}
-              className={`inline-flex items-center gap-1 text-xs font-medium transition-colors ${
-                isCompleted ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{isCompleted ? 'Đã nắm' : 'Đánh dấu'}</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onToggleCompleted(mod.id)}
+                className={`inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                  isCompleted ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{isCompleted ? 'Đã nắm' : 'Đánh dấu'}</span>
+              </button>
+              {onOpenChat && (
+                <button
+                  type="button"
+                  onClick={onOpenChat}
+                  title="Mở Trợ lý MathHelp (hỏi đáp & điều khiển 3D)"
+                  className="inline-flex items-center gap-1 rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+                >
+                  <MessageSquareText className="h-3.5 w-3.5 text-sky-300" />
+                  <span>Hỏi trợ lý</span>
+                </button>
+              )}
+            </div>
           </div>
-          <h2 className="mt-1 font-display text-base font-semibold leading-snug text-slate-900">
+          <h2 className="mt-1.5 font-display text-base font-semibold leading-snug text-slate-900">
             {mod.title}
           </h2>
 
@@ -1562,6 +1886,31 @@ export function LabWorkspace({
                           : 'Chưa đúng — hãy xem giải thích bên dưới.'}
                       </p>
                       <p className="mt-1.5">{mod.quiz.explanation}</p>
+                      {selectedOpt !== mod.quiz.correctId && mod.misconceptions && mod.misconceptions.length > 0 && (() => {
+                        const matched =
+                          mod.misconceptions.find((m) => m.wrongOptionIds?.includes(selectedOpt)) ??
+                          mod.misconceptions[0];
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPlaying(false);
+                              if (matched.recommendedParams) {
+                                setParams((prev) => ({ ...prev, ...matched.recommendedParams }));
+                              }
+                              if (matched.recommendedCamera) {
+                                setCameraSignal({ id: Date.now(), preset: matched.recommendedCamera });
+                              }
+                              setActiveGhostId(matched.id);
+                              setGhostOnly(false);
+                            }}
+                            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 active:scale-[0.98]"
+                          >
+                            <Ghost className="h-3.5 w-3.5 shrink-0" />
+                            <span>Xem vì sao sai trên 3D (Bóng ma)</span>
+                          </button>
+                        );
+                      })()}
                     </motion.div>
                   )}
 
@@ -1637,6 +1986,7 @@ export function LabWorkspace({
         onPackGenerated={setLecturePack}
         onApplyPreset={handleApplyInstructorPreset}
         onLaunchLivePoll={handleLaunchPollFromPack}
+        onPinStoryboard={handlePinStoryboard}
         onClose={() => setPackOpen(false)}
       />
 

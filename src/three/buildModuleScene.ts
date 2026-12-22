@@ -367,7 +367,7 @@ export function buildModuleScene(
             0.048,
             0.26,
             0.115,
-            `${labels[idx]} (λ=${lambda.toFixed(1)})`,
+            `${labels[idx]} (λ=${Number.isFinite(lambda) ? lambda.toFixed(1) : '0.0'})`,
           ),
         );
       });
@@ -888,34 +888,51 @@ export function buildModuleScene(
     case 'c1-derivative': {
       root.add(makeCoordinateAxes(3.2, 'xy-2d', showGrid));
       const custom = customFormula ? buildCustomC1Func(customFormula, [-2.8, 2.8], 3.0).func : null;
-      const fn = custom ?? C1_FUNCTIONS[Math.round(params.funcIdx)] ?? C1_FUNCTIONS[0];
+      const funcIdx = Number.isFinite(params.funcIdx) ? Math.round(params.funcIdx) : 0;
+      const fn = custom ?? C1_FUNCTIONS[funcIdx] ?? C1_FUNCTIONS[0];
       const [lo, hi] = fn.domain;
+      const clampY = (val: number) => (Number.isFinite(val) ? Math.max(-4.5, Math.min(4.5, val)) : 0);
+
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 90; i++) {
         const x = lo + (i / 90) * (hi - lo);
-        pts.push(new THREE.Vector3(x, fn.f(x), 0));
+        const y = fn.f(x);
+        if (Number.isFinite(y)) {
+          pts.push(new THREE.Vector3(x, clampY(y), 0));
+        }
       }
-      root.add(makeTubeCurve(pts, '#0F766E', 0.05));
+      if (pts.length >= 2) {
+        root.add(makeTubeCurve(pts, '#0F766E', 0.05));
+      }
 
-      if (params.showDerivCurve > 0.5) {
+      if ((params.showDerivCurve ?? 0) > 0.5) {
         const dPts: THREE.Vector3[] = [];
         for (let i = 0; i <= 90; i++) {
           const x = lo + (i / 90) * (hi - lo);
-          const y = Math.max(-2.6, Math.min(2.6, fn.df(x)));
-          dPts.push(new THREE.Vector3(x, y, -0.35));
+          const dy = fn.df(x);
+          if (Number.isFinite(dy)) {
+            const y = Math.max(-2.6, Math.min(2.6, dy));
+            dPts.push(new THREE.Vector3(x, y, -0.35));
+          }
         }
-        root.add(makeTubeCurve(dPts, '#1D4ED8', 0.032));
+        if (dPts.length >= 2) {
+          root.add(makeTubeCurve(dPts, '#1D4ED8', 0.032));
+        }
       }
 
-      const x0 = Math.max(lo, Math.min(hi - 0.1, params.x0));
-      const y0 = fn.f(x0);
-      const slope = fn.df(x0);
-      const h = params.h;
-      const x1 = Math.min(hi, x0 + h);
-      const y1 = fn.f(x1);
+      const rawX0 = Number.isFinite(params.x0) ? params.x0 : 0.9;
+      const rawH = Number.isFinite(params.h) ? Math.max(0.02, params.h) : 1.0;
+      const x0 = Math.max(lo, Math.min(hi - 0.1, rawX0));
+      const y0Raw = fn.f(x0);
+      const y0 = Number.isFinite(y0Raw) ? clampY(y0Raw) : 0;
+      const slopeRaw = fn.df(x0);
+      const slope = Number.isFinite(slopeRaw) ? Math.max(-18, Math.min(18, slopeRaw)) : 0;
+      const x1 = Math.min(hi, x0 + rawH);
+      const y1Raw = fn.f(x1);
+      const y1 = Number.isFinite(y1Raw) ? clampY(y1Raw) : y0;
 
       // Tangent line
-      const tSpan = 1.65;
+      const tSpan = Math.min(1.65, 2.8 / Math.max(1, Math.abs(slope)));
       root.add(
         makeTubeCurve(
           [
@@ -929,12 +946,14 @@ export function buildModuleScene(
 
       // Secant line
       if (x1 - x0 > 0.03) {
-        const secSlope = (y1 - y0) / (x1 - x0);
+        const secSlopeRaw = (y1 - y0) / (x1 - x0);
+        const secSlope = Number.isFinite(secSlopeRaw) ? Math.max(-18, Math.min(18, secSlopeRaw)) : 0;
+        const sExt = Math.min(0.8, 1.8 / Math.max(1, Math.abs(secSlope)));
         root.add(
           makeTubeCurve(
             [
-              new THREE.Vector3(x0 - 0.8, y0 - secSlope * 0.8, 0.06),
-              new THREE.Vector3(x1 + 0.8, y1 + secSlope * 0.8, 0.06),
+              new THREE.Vector3(x0 - sExt, y0 - secSlope * sExt, 0.06),
+              new THREE.Vector3(x1 + sExt, y1 + secSlope * sExt, 0.06),
             ],
             '#DC2626',
             0.026,

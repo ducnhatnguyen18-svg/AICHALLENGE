@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -10,12 +10,13 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import type { LabChatContext } from './LabWorkspace';
 import { MathFormula } from './MathFormula';
 import { MODULE_MAP } from '../data/curriculum';
-import type { SceneActionPayload } from '../types/sceneActions';
+import type { SceneActionPayload, SceneSnapshot } from '../types/sceneActions';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 type AllowedImageMime = (typeof ALLOWED_IMAGE_TYPES)[number];
@@ -39,13 +40,16 @@ interface ChatMessage {
   text: string;
   imagePreview?: string;
   actions?: SceneActionPayload[];
+  undoSnapshot?: SceneSnapshot | null;
+  undone?: boolean;
 }
 
 interface MathChatbotProps {
   isLabView: boolean;
   context: LabChatContext | null;
-  openSignal: { id: number; prompt?: string } | null;
-  onSceneActions?: (actions: SceneActionPayload[]) => void;
+  openSignal: { id: number; prompt?: string; socratic?: boolean } | null;
+  onSceneActions?: (actions: SceneActionPayload[]) => SceneSnapshot | null;
+  onRestoreSnapshot?: (snapshot: SceneSnapshot) => void;
 }
 
 function getActionChipLabels(action: SceneActionPayload): string[] {
@@ -77,37 +81,119 @@ function getActionChipLabels(action: SceneActionPayload): string[] {
   if (typeof action.playAnimation === 'boolean') {
     labels.push(action.playAnimation ? 'Bật hoạt ảnh' : 'Tạm dừng hoạt ảnh');
   }
+  if (action.ghostAction === 'hide' || action.ghostId === null) {
+    labels.push('Tắt Bóng Ma');
+  } else if (action.ghostId) {
+    const mod = action.moduleId ? MODULE_MAP[action.moduleId] : undefined;
+    const mc = mod?.misconceptions?.find((m) => m.id === action.ghostId);
+    labels.push(mc ? `Bóng ma: ${mc.title}` : `Bật Bóng Ma (${action.ghostId})`);
+  }
   return labels;
 }
 
-function renderInlineSegments(text: string, keyPrefix: string) {
-  // Split inline $...$, **bold**, and `code` safely into React elements
-  const parts = text.split(/(\$[^$\n]+\$|\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
-  return parts.map((part, idx) => {
-    const key = `${keyPrefix}-${idx}`;
-    if (!part) return null;
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      return <MathFormula key={key} latex={part.slice(1, -1).trim()} className="mx-0.5" />;
-    }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={key} className="font-semibold text-slate-900">
-          {part.slice(2, -2)}
-        </strong>
+function renderInlineSegments(text: string, keyPrefix: string, depth = 0): ReactNode[] {
+  if (!text || depth > 4) {
+    return text ? [<Fragment key={keyPrefix}>{text}</Fragment>] : [];
+  }
+  const nodes: ReactNode[] = [];
+  let i = 0;
+  let plainStart = 0;
+  let segIdx = 0;
+
+  const flushPlain = (end: number) => {
+    if (end > plainStart) {
+      nodes.push(
+        <Fragment key={`${keyPrefix}-p-${segIdx++}`}>{text.slice(plainStart, end)}</Fragment>,
       );
     }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code
-          key={key}
-          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-800"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
+  };
+
+  while (i < text.length) {
+    // 1. Inline code `...`
+    if (text[i] === '`') {
+      const close = text.indexOf('`', i + 1);
+      if (close > i + 1) {
+        flushPlain(i);
+        nodes.push(
+          <code
+            key={`${keyPrefix}-c-${segIdx++}`}
+            className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-800"
+          >
+            {text.slice(i + 1, close)}
+          </code>,
+        );
+        i = close + 1;
+        plainStart = i;
+        continue;
+      }
     }
-    return <Fragment key={key}>{part}</Fragment>;
-  });
+
+    // 2. Inline LaTeX $...$ (skip $$ display delimiters)
+    if (text[i] === '$' && text[i + 1] !== '$') {
+      let close = i + 1;
+      while (close < text.length) {
+        if (text[close] === '\\') {
+          close += 2;
+          continue;
+        }
+        if (text[close] === '$') break;
+        close += 1;
+      }
+      if (close < text.length && close > i + 1) {
+        const latex = text.slice(i + 1, close).trim();
+        if (latex) {
+          flushPlain(i);
+          nodes.push(
+            <MathFormula key={`${keyPrefix}-m-${segIdx++}`} latex={latex} className="mx-0.5" />,
+          );
+          i = close + 1;
+          plainStart = i;
+          continue;
+        }
+      }
+    }
+
+    // 3. Bold **...** with recursive parsing so nested $...$ and `...` render as KaTeX / code
+    if (text[i] === '*' && text[i + 1] === '*') {
+      let close = i + 2;
+      while (close < text.length - 1) {
+        if (text[close] === '$') {
+          let mEnd = close + 1;
+          while (mEnd < text.length) {
+            if (text[mEnd] === '\\') {
+              mEnd += 2;
+              continue;
+            }
+            if (text[mEnd] === '$') break;
+            mEnd += 1;
+          }
+          if (mEnd < text.length) {
+            close = mEnd + 1;
+            continue;
+          }
+        }
+        if (text[close] === '*' && text[close + 1] === '*') break;
+        close += 1;
+      }
+      if (close < text.length - 1 && close > i + 2) {
+        const inner = text.slice(i + 2, close);
+        flushPlain(i);
+        nodes.push(
+          <strong key={`${keyPrefix}-b-${segIdx++}`} className="font-semibold text-slate-900">
+            {renderInlineSegments(inner, `${keyPrefix}-bi-${segIdx}`, depth + 1)}
+          </strong>,
+        );
+        i = close + 2;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    i += 1;
+  }
+
+  flushPlain(text.length);
+  return nodes;
 }
 
 function RichMathText({ text }: { text: string }) {
@@ -134,6 +220,11 @@ function RichMathText({ text }: { text: string }) {
             {lines.map((line, lIdx) => {
               const trimmed = line.trim();
               if (!trimmed) return null;
+
+              // Horizontal rule --- / *** / ___
+              if (/^([-*_])(?:\s*\1){2,}$/.test(trimmed)) {
+                return <hr key={`hr-${bIdx}-${lIdx}`} className="my-2 border-slate-200" />;
+              }
 
               // Simple headings
               if (/^#{1,3}\s+/.test(trimmed)) {
@@ -191,6 +282,7 @@ export function MathChatbot({
   context,
   openSignal,
   onSceneActions,
+  onRestoreSnapshot,
 }: MathChatbotProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -205,6 +297,14 @@ export function MathChatbot({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastSignalRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const abortReasonRef = useRef<'user' | 'timeout' | null>(null);
+
+  const handleCancelRequest = useCallback(() => {
+    if (!abortControllerRef.current) return;
+    abortReasonRef.current = 'user';
+    abortControllerRef.current.abort();
+  }, []);
 
   const handleImageSelect = useCallback((file: File | null | undefined) => {
     if (!file) return;
@@ -258,16 +358,28 @@ export function MathChatbot({
         text,
         imagePreview: imageToSend?.previewUrl,
       };
-      const priorHistory = messages.slice(-12).map((m) => ({ role: m.role, text: m.text }));
+      const priorHistory = messages.slice(-6).map((m) => ({
+        role: m.role,
+        text: m.text.slice(0, 480),
+      }));
       setMessages((prev) => [...prev, userMsg]);
       setDraft('');
       setPendingImage(null);
       setIsLoading(true);
 
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      abortReasonRef.current = null;
+      const timeoutId = window.setTimeout(() => {
+        abortReasonRef.current = 'timeout';
+        controller.abort();
+      }, 25000);
+
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             message: text,
             history: priorHistory,
@@ -302,8 +414,9 @@ export function MathChatbot({
         }
 
         const appliedActions = Array.isArray(data.actions) ? data.actions : [];
-        if (appliedActions.length > 0) {
-          onSceneActions?.(appliedActions);
+        let undoSnapshot: SceneSnapshot | null = null;
+        if (appliedActions.length > 0 && onSceneActions) {
+          undoSnapshot = onSceneActions(appliedActions) ?? null;
         }
 
         setMessages((prev) => [
@@ -313,23 +426,39 @@ export function MathChatbot({
             role: 'assistant',
             text: data.reply!,
             actions: appliedActions.length > 0 ? appliedActions : undefined,
+            undoSnapshot,
+            undone: false,
           },
         ]);
-      } catch {
-        setError('Mất kết nối mạng tới máy chủ. Vui lòng kiểm tra và thử lại.');
-        setLastFailedPayload({ text, image: imageToSend });
+      } catch (err: unknown) {
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        if (isAbort && abortReasonRef.current === 'user') {
+          setError('Đã hủy yêu cầu đang xử lý.');
+        } else if (isAbort && abortReasonRef.current === 'timeout') {
+          setError('Trợ lý phản hồi quá lâu (>25 giây). Bạn thử gửi lại câu hỏi ngắn hơn nhé.');
+          setLastFailedPayload({ text, image: imageToSend });
+        } else {
+          setError('Mất kết nối mạng tới máy chủ. Vui lòng kiểm tra và thử lại.');
+          setLastFailedPayload({ text, image: imageToSend });
+        }
       } finally {
+        window.clearTimeout(timeoutId);
+        abortControllerRef.current = null;
+        abortReasonRef.current = null;
         setIsLoading(false);
       }
     },
     [context, isLoading, messages, onSceneActions, pendingImage, socraticMode],
   );
 
-  // Open drawer (and optionally send a prompt) when requested from LabWorkspace
+  // Open drawer (and optionally enable Socratic mode / send a prompt) when requested
   useEffect(() => {
     if (!openSignal || openSignal.id === lastSignalRef.current) return;
     lastSignalRef.current = openSignal.id;
     setIsOpen(true);
+    if (openSignal.socratic) {
+      setSocraticMode(true);
+    }
     if (openSignal.prompt && openSignal.prompt.trim()) {
       void sendMessage(openSignal.prompt, null);
     }
@@ -362,9 +491,9 @@ export function MathChatbot({
 
   return (
     <>
-      {/* Floating launcher button */}
+      {/* Floating launcher button (hidden in Lab view where the deck header holds a dedicated button) */}
       <AnimatePresence>
-        {!isOpen && (
+        {!isOpen && !isLabView && (
           <motion.button
             key="chat-launcher"
             type="button"
@@ -374,9 +503,7 @@ export function MathChatbot({
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={() => setIsOpen(true)}
             aria-label="Mở Trợ lý MathHelp"
-            className={`fixed z-40 inline-flex items-center gap-2 rounded-full bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-slate-900/20 transition-colors hover:bg-slate-800 active:scale-[0.97] ${
-              isLabView ? 'bottom-14 right-4' : 'bottom-6 right-6'
-            }`}
+            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-slate-900/20 transition-colors hover:bg-slate-800 active:scale-[0.97]"
           >
             <MessageSquareText className="h-4 w-4 text-sky-300" />
             <span>Hỏi trợ lý</span>
@@ -532,17 +659,37 @@ export function MathChatbot({
                       ) : (
                         <div className="max-w-[94%] space-y-2">
                           {msg.actions && msg.actions.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {msg.actions.flatMap((action, aIdx) =>
-                                getActionChipLabels(action).map((label, lIdx) => (
-                                  <span
-                                    key={`act-${msg.id}-${aIdx}-${lIdx}`}
-                                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800"
-                                  >
-                                    <SlidersHorizontal className="h-3 w-3 shrink-0" />
-                                    <span>{label}</span>
-                                  </span>
-                                )),
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/90 px-3 py-2 text-[11px] text-blue-900">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-blue-700" />
+                                <span className="font-medium">
+                                  {msg.actions
+                                    .flatMap((action) => getActionChipLabels(action))
+                                    .join(' · ')}
+                                </span>
+                              </div>
+                              {msg.undoSnapshot && onRestoreSnapshot && (
+                                <button
+                                  type="button"
+                                  disabled={msg.undone}
+                                  onClick={() => {
+                                    if (!msg.undoSnapshot || msg.undone) return;
+                                    onRestoreSnapshot(msg.undoSnapshot);
+                                    setMessages((prev) =>
+                                      prev.map((m) =>
+                                        m.id === msg.id ? { ...m, undone: true } : m,
+                                      ),
+                                    );
+                                  }}
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                                    msg.undone
+                                      ? 'border-slate-200 bg-white/70 text-slate-400 cursor-default'
+                                      : 'border-blue-300 bg-white text-blue-800 hover:bg-blue-100/70'
+                                  }`}
+                                >
+                                  <Undo2 className="h-3 w-3" />
+                                  <span>{msg.undone ? 'Đã hoàn tác' : 'Hoàn tác'}</span>
+                                </button>
                               )}
                             </div>
                           )}
@@ -557,13 +704,20 @@ export function MathChatbot({
 
                 {isLoading && (
                   <div className="flex justify-start">
-                    <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                    <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
                       <span className="flex gap-1">
                         <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s]" />
                         <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s]" />
                         <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
                       </span>
                       <span>Đang phân tích & điều khiển 3D...</span>
+                      <button
+                        type="button"
+                        onClick={handleCancelRequest}
+                        className="ml-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Hủy
+                      </button>
                     </div>
                   </div>
                 )}

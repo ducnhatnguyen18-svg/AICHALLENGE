@@ -174,8 +174,27 @@ export function makeTubeCurve(
   colorHex: string | number,
   radius = 0.045,
 ): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(points);
-  const geo = new THREE.TubeGeometry(curve, Math.max(48, points.length * 2), radius, 12, false);
+  const validPts: THREE.Vector3[] = [];
+  for (const pt of points) {
+    if (
+      pt &&
+      Number.isFinite(pt.x) &&
+      Number.isFinite(pt.y) &&
+      Number.isFinite(pt.z)
+    ) {
+      if (
+        validPts.length === 0 ||
+        pt.distanceToSquared(validPts[validPts.length - 1]) > 1e-8
+      ) {
+        validPts.push(pt);
+      }
+    }
+  }
+  if (validPts.length < 2) {
+    return new THREE.Mesh();
+  }
+  const curve = new THREE.CatmullRomCurve3(validPts);
+  const geo = new THREE.TubeGeometry(curve, Math.max(48, validPts.length * 2), radius, 12, false);
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
     roughness: 0.38,

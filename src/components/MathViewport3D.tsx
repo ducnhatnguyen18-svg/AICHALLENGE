@@ -6,16 +6,23 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
+  Ghost,
   Grid,
   Pause,
   Play,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import { ModuleDef, ParamValues } from '../types/math';
 import type { CameraPose } from '../types/instructor';
 import type { CameraPreset } from '../types/sceneActions';
+import { buildGhostOverlay } from '../three/buildGhostOverlay';
 import { buildModuleScene } from '../three/buildModuleScene';
 import { disposeObject3D } from '../three/helpers';
+import { useAppPreferences } from '../contexts/AppContext';
+import { MathFormula } from './MathFormula';
 
 export interface MathViewport3DHandle {
   getCameraPose: () => CameraPose | null;
@@ -29,6 +36,12 @@ interface MathViewport3DProps {
   presenterMode?: boolean;
   cameraSignal?: { id: number; preset: CameraPreset } | null;
   cameraPoseSignal?: { id: number; pose: CameraPose } | null;
+  activeGhostId?: string | null;
+  ghostOpacity?: number;
+  ghostOnly?: boolean;
+  onSelectGhost?: (ghostId: string | null) => void;
+  onChangeGhostOpacity?: (val: number) => void;
+  onToggleGhostOnly?: () => void;
   onTogglePlay: () => void;
   onResetParams: () => void;
 }
@@ -58,25 +71,41 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
       presenterMode = false,
       cameraSignal,
       cameraPoseSignal,
+      activeGhostId = null,
+      ghostOpacity = 0.85,
+      ghostOnly = false,
+      onSelectGhost,
+      onChangeGhostOpacity,
+      onToggleGhostOnly,
       onTogglePlay,
       onResetParams,
     },
     ref,
   ) {
+    const { settings, effectiveTheme } = useAppPreferences();
     const mountRef = useRef<HTMLDivElement | null>(null);
-    const [showGrid, setShowGrid] = useState(true);
+    const [showGrid, setShowGrid] = useState(settings.showGridByDefault);
     const [dockOpen, setDockOpen] = useState(true);
     const [activeCam, setActiveCam] = useState<CameraPreset>('default');
     const [contextLost, setContextLost] = useState(false);
+    const [sceneError, setSceneError] = useState<string | null>(null);
+    const [containerWidth, setContainerWidth] = useState(900);
     const [hoverInfo, setHoverInfo] = useState<{ label: string; x: number; y: number } | null>(null);
+    const [ghostStats, setGhostStats] = useState<{
+      deltaSummary: string;
+      trueValue?: string;
+      wrongValue?: string;
+    } | null>(null);
     const lastCameraSignalRef = useRef<number>(0);
     const lastCameraPoseSignalRef = useRef<number>(0);
 
   const engineRef = useRef<{
     scene: THREE.Scene;
+    skyMat: THREE.ShaderMaterial;
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     contentGroup: THREE.Group;
+    ghostGroup: THREE.Group;
     requestRender: () => void;
     transitionTo: (pos: [number, number, number], target: [number, number, number]) => void;
   } | null>(null);
@@ -199,6 +228,9 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
 
     const contentGroup = new THREE.Group();
     scene.add(contentGroup);
+
+    const ghostGroup = new THREE.Group();
+    scene.add(ghostGroup);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     if (cameraPoseSignal) {
@@ -376,25 +408,35 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
       if (disposed || !container) return;
       const w = Math.max(container.clientWidth, 100);
       const h = Math.max(container.clientHeight, 100);
+      setContainerWidth(w);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       requestRender();
     });
     ro.observe(container);
+    setContainerWidth(width);
 
-    // Populate initial scene
-    const initialGroup = buildModuleScene(module.id, params, showGrid, customFormula);
-    contentGroup.add(initialGroup);
+    // Populate initial scene safely
+    try {
+      const initialGroup = buildModuleScene(module.id, params, showGrid, customFormula);
+      contentGroup.add(initialGroup);
+      setSceneError(null);
+    } catch (err) {
+      console.error('[MathViewport3D] Failed to build initial scene:', err);
+      setSceneError('Không thể dựng mô hình 3D cho bài học này.');
+    }
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
 
     engineRef.current = {
       scene,
+      skyMat,
       camera,
       controls,
       contentGroup,
+      ghostGroup,
       requestRender,
       transitionTo,
     };
@@ -415,6 +457,7 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       disposeObject3D(contentGroup);
+      disposeObject3D(ghostGroup);
       skyGeo.dispose();
       skyMat.dispose();
       envTex.dispose();
@@ -427,6 +470,19 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Sync 3D studio backdrop cleanly with Light / Dark theme
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const isDark = effectiveTheme === 'dark';
+    engine.scene.background = new THREE.Color(isDark ? '#0F172A' : '#EEF2F6');
+    engine.scene.fog = new THREE.Fog(isDark ? '#0F172A' : '#ECF1F7', 16, 36);
+    engine.skyMat.uniforms.uTop.value.set(isDark ? '#0B1220' : '#E2EAF4');
+    engine.skyMat.uniforms.uMid.value.set(isDark ? '#162238' : '#F2F5F9');
+    engine.skyMat.uniforms.uBottom.value.set(isDark ? '#0E1729' : '#E6ECF3');
+    engine.requestRender();
+  }, [effectiveTheme]);
+
   // Rebuild geometry cleanly whenever module, parameters, or grid toggle change
   useEffect(() => {
     const engine = engineRef.current;
@@ -438,8 +494,14 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
       disposeObject3D(child);
     }
 
-    const built = buildModuleScene(module.id, params, showGrid, customFormula);
-    engine.contentGroup.add(built);
+    try {
+      const built = buildModuleScene(module.id, params, showGrid, customFormula);
+      engine.contentGroup.add(built);
+      setSceneError(null);
+    } catch (err) {
+      console.error('[MathViewport3D] Failed to rebuild scene:', err);
+      setSceneError('Không thể cập nhật mô hình 3D với bộ tham số hiện tại.');
+    }
 
     if (lastModuleRef.current !== module.id) {
       lastModuleRef.current = module.id;
@@ -476,6 +538,50 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
     cameraPoseSignal,
   ]);
 
+  // Rebuild independent Misconception Ghost overlay & cleanly dispose previous buffers
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    while (engine.ghostGroup.children.length > 0) {
+      const child = engine.ghostGroup.children[0];
+      engine.ghostGroup.remove(child);
+      disposeObject3D(child);
+    }
+
+    const validGhost =
+      activeGhostId && module.misconceptions?.some((m) => m.id === activeGhostId)
+        ? activeGhostId
+        : null;
+
+    engine.contentGroup.visible = !(validGhost && ghostOnly);
+
+    if (!validGhost) {
+      setGhostStats(null);
+      engine.requestRender();
+      return;
+    }
+
+    const res = buildGhostOverlay(
+      module.id,
+      params,
+      customFormula,
+      validGhost,
+      ghostOpacity,
+    );
+    if (res) {
+      engine.ghostGroup.add(res.group);
+      setGhostStats({
+        deltaSummary: res.deltaSummary,
+        trueValue: res.trueValue,
+        wrongValue: res.wrongValue,
+      });
+    } else {
+      setGhostStats(null);
+    }
+    engine.requestRender();
+  }, [module.id, module.misconceptions, params, customFormula, activeGhostId, ghostOpacity, ghostOnly]);
+
   const handleCameraPreset = (preset: CameraPreset) => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -507,6 +613,152 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
     { id: 'top', label: 'Trên xuống' },
     { id: 'front', label: 'Chính diện' },
   ];
+
+  const misconceptions = module.misconceptions ?? [];
+  const activeGhost = activeGhostId
+    ? misconceptions.find((m) => m.id === activeGhostId) ?? null
+    : null;
+
+  const renderGhostCard = () => {
+    if (!activeGhost) return null;
+    return (
+      <motion.div
+        key={`ghost-card-${activeGhost.id}`}
+        initial={{ opacity: 0, y: -6, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -6, scale: 0.98 }}
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        className="pointer-events-auto w-full rounded-xl border border-rose-200/90 bg-white/95 p-3 shadow-md shadow-rose-900/5 sm:w-[324px] sm:shrink-0"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+              <Ghost className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Đối chiếu Bóng Ma</span>
+            </div>
+            <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-900">
+              {activeGhost.title}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {onToggleGhostOnly && (
+              <button
+                type="button"
+                onClick={onToggleGhostOnly}
+                title={ghostOnly ? 'Hiện lại mô hình thật chồng lớp' : 'Tạm ẩn mô hình thật (chỉ xem bóng ma)'}
+                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] font-semibold transition-colors ${
+                  ghostOnly
+                    ? 'border-rose-300 bg-rose-50 text-rose-800'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {ghostOnly ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                <span>{ghostOnly ? 'Chỉ bóng ma' : 'Chồng lớp'}</span>
+              </button>
+            )}
+            {onSelectGhost && (
+              <button
+                type="button"
+                onClick={() => onSelectGhost(null)}
+                title="Tắt Bóng Ma"
+                aria-label="Tắt Bóng Ma"
+                className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {misconceptions.length > 1 && onSelectGhost && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {misconceptions.map((mc, idx) => {
+              const isSelected = mc.id === activeGhost.id;
+              return (
+                <button
+                  key={mc.id}
+                  type="button"
+                  onClick={() => onSelectGhost(mc.id)}
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                    isSelected
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Bẫy {idx + 1}: {mc.id === 'det-linear-trap' ? 'det(2A)' : mc.id === 'det-zero-rotate' ? '|A|=0' : mc.title}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-2 space-y-1.5 text-[11px]">
+          <div className="flex items-start justify-between gap-2 rounded-lg bg-rose-50/80 px-2.5 py-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-semibold text-rose-800">
+                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-rose-600" />
+                <span>Bạn nghĩ:</span>
+              </div>
+              <div className="mt-0.5 overflow-x-auto text-[11px] text-rose-950">
+                <MathFormula latex={activeGhost.wrongFormulaLatex} />
+              </div>
+            </div>
+            {ghostStats?.wrongValue && (
+              <span className="shrink-0 font-mono text-[10px] font-bold text-rose-700">
+                {ghostStats.wrongValue}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-start justify-between gap-2 rounded-lg bg-emerald-50/80 px-2.5 py-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+                <span>Toán thật:</span>
+              </div>
+              <div className="mt-0.5 overflow-x-auto text-[11px] text-emerald-950">
+                <MathFormula latex={activeGhost.trueFormulaLatex} />
+              </div>
+            </div>
+            {ghostStats?.trueValue && (
+              <span className="shrink-0 font-mono text-[10px] font-bold text-emerald-700">
+                {ghostStats.trueValue}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+          {ghostStats?.deltaSummary ? (
+            <span className="min-w-0 truncate rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+              {activeGhost.deltaMetricLabel}: {ghostStats.deltaSummary}
+            </span>
+          ) : (
+            <span />
+          )}
+
+          {onChangeGhostOpacity && (
+            <label className="flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-slate-600">
+              <span>Rõ</span>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={ghostOpacity}
+                onChange={(e) => onChangeGhostOpacity(Number(e.target.value))}
+                className="h-1 w-14 cursor-pointer accent-rose-600"
+              />
+              <span className="w-7 text-right font-mono tabular-nums">
+                {Math.round(ghostOpacity * 100)}%
+              </span>
+            </label>
+          )}
+        </div>
+      </motion.div>
+    );
+  };
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#EEF2F6] select-none">
@@ -546,43 +798,83 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
         </div>
       )}
 
-      {/* Minimal top-left module legend (solid translucent surface, no backdrop-blur over WebGL) */}
-      <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5">
-        <div
-          className={`pointer-events-auto rounded-lg border border-slate-200/90 bg-white/95 shadow-sm ${
-            presenterMode ? 'px-4 py-2.5' : 'px-3 py-2'
-          }`}
-        >
-          <div
-            className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 ${
-              presenterMode ? 'text-sm font-medium' : 'text-xs'
-            }`}
-          >
-            {module.legend.map((item) => (
-              <span key={item.label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span
-                  className={`inline-block rounded-sm shrink-0 ${
-                    presenterMode ? 'h-3 w-3' : 'h-2.5 w-2.5'
-                  }`}
-                  style={{ backgroundColor: item.color }}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </span>
-            ))}
+      {sceneError && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#EEF2F6] p-6 text-center">
+          <div className="max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Không thể dựng mô hình 3D
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">{sceneError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSceneError(null);
+                onResetParams();
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Đặt lại mô phỏng</span>
+            </button>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Subtle interaction hint (hidden in presenter mode to keep projector screen clean) */}
-      {!presenterMode && (
-        <div className="pointer-events-none absolute top-4 right-4 z-10 hidden sm:block rounded-md border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[11px] text-slate-600">
-          Kéo để xoay · Cuộn để thu phóng · Rê vào vectơ để xem nhãn
+      {/* Top overlay: non-overlapping legend, Ghost comparison card & optional interaction hint */}
+      {presenterMode ? (
+        <>
+          <div className="pointer-events-none absolute top-[72px] left-4 z-10 max-w-[min(460px,calc(100%-2rem))]">
+            <div className="pointer-events-auto rounded-lg border border-slate-200/90 bg-white/95 px-3.5 py-2 shadow-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-700 sm:text-sm">
+                {module.legend.map((item) => (
+                  <span key={item.label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-sm shrink-0 sm:h-3 sm:w-3"
+                      style={{ backgroundColor: item.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="pointer-events-none absolute top-[72px] right-4 z-20 flex max-w-[calc(100%-2rem)] flex-col items-end">
+            <AnimatePresence>{renderGhostCard()}</AnimatePresence>
+          </div>
+        </>
+      ) : (
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-col items-start justify-between gap-2 sm:inset-x-4 sm:top-4 sm:flex-row">
+          <div className="pointer-events-auto min-w-0 max-w-full rounded-lg border border-slate-200/90 bg-white/95 px-3 py-1.5 shadow-sm sm:py-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-700 sm:text-xs">
+              {module.legend.map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
+                    style={{ backgroundColor: item.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {activeGhost ? (
+            <AnimatePresence>{renderGhostCard()}</AnimatePresence>
+          ) : (
+            containerWidth >= 820 && (
+              <div className="shrink-0 whitespace-nowrap rounded-md border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[11px] text-slate-600 shadow-xs">
+                Kéo để xoay · Cuộn để thu phóng · Rê vào vectơ để xem nhãn
+              </div>
+            )
+          )}
         </div>
       )}
 
       {/* Collapsible bottom control dock */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex w-[min(640px,94%)] -translate-x-1/2 flex-col items-center">
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 flex w-[min(780px,94%)] -translate-x-1/2 flex-col items-center">
         <button
           type="button"
           onClick={() => setDockOpen((prev) => !prev)}
@@ -637,6 +929,22 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
                   );
                 })}
               </div>
+
+              {misconceptions.length > 0 && onSelectGhost && (
+                <button
+                  type="button"
+                  onClick={() => onSelectGhost(activeGhost ? null : misconceptions[0].id)}
+                  title="Chồng lớp Bóng Ma đỏ (tư duy sai) lên mô hình thật"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.96] whitespace-nowrap shrink-0 ${
+                    activeGhost
+                      ? 'border-rose-600 bg-rose-600 text-white shadow-xs hover:bg-rose-700'
+                      : 'border-rose-200 bg-rose-50/80 text-rose-700 hover:bg-rose-100'
+                  }`}
+                >
+                  <Ghost className="h-3.5 w-3.5" />
+                  <span>Đối chiếu sai–đúng</span>
+                </button>
+              )}
 
               <button
                 type="button"

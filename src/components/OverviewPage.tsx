@@ -1,7 +1,22 @@
 import { Suspense, lazy } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Bookmark,
+  Camera,
+  CheckCircle2,
+  Ghost,
+  GraduationCap,
+  Play,
+  Presentation,
+  Search,
+  Sparkles,
+} from 'lucide-react';
 import { motion } from 'motion/react';
-import { MODULES, SUBJECTS, getModulesBySubject } from '../data/curriculum';
+import { MODULE_MAP, MODULES, SUBJECTS, getModulesBySubject } from '../data/curriculum';
+import { GHOST_QUICK_DEMO, QUICK_AI_DEMOS, type QuickDemoPreset } from '../data/remediations';
+import { OMNIBOX_SAMPLE_PROMPTS } from '../lib/customLabLibrary';
+import type { WeakModuleEntry } from '../lib/studyStats';
 import { ModuleId, SubjectId } from '../types/math';
 import { AnimatedNumber } from './AnimatedNumber';
 import { InteractiveTiltCard } from './InteractiveTiltCard';
@@ -13,14 +28,30 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface OverviewPageProps {
   completedIds: ModuleId[];
+  weakModules: WeakModuleEntry[];
+  savedLabsCount: number;
   onOpenSubject: (subjectId: SubjectId) => void;
   onOpenModule: (moduleId: ModuleId) => void;
+  onStartStudentFlow: () => void;
+  onStartInstructorFlow: () => void;
+  onRunQuickDemo: (demo: QuickDemoPreset) => void;
+  onPracticeWeakModule: (moduleId: ModuleId) => void;
+  onOpenOmnibox: (initialPrompt?: string) => void;
+  onOpenLibrary: () => void;
 }
 
 export function OverviewPage({
   completedIds,
+  weakModules,
+  savedLabsCount,
   onOpenSubject,
   onOpenModule,
+  onStartStudentFlow,
+  onStartInstructorFlow,
+  onRunQuickDemo,
+  onPracticeWeakModule,
+  onOpenOmnibox,
+  onOpenLibrary,
 }: OverviewPageProps) {
   const totalCount = MODULES.length;
   const doneCount = completedIds.length;
@@ -133,10 +164,168 @@ export function OverviewPage({
               </div>
             </motion.div>
           </section>
+
+          {/* Centered Universal Omnibox Spotlight Bar */}
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.28, ease: EASE_OUT_EXPO }}
+            className="mt-8 rounded-2xl border border-slate-200/95 bg-white p-2.5 shadow-sm sm:p-3"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => onOpenOmnibox()}
+                className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-left transition-all hover:border-blue-300 hover:bg-white"
+              >
+                <Search className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-blue-700" />
+                <span className="min-w-0 flex-1 truncate text-sm text-slate-500">
+                  Dán đề thi, gõ bất kỳ bài toán, hoặc chụp tờ đề giấy…
+                </span>
+                <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 md:inline-flex">
+                  Ctrl K
+                </span>
+              </button>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenOmnibox()}
+                  title="Chụp hoặc tải ảnh tờ đề giấy"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Camera className="h-3.5 w-3.5 text-slate-500" />
+                  <span className="hidden lg:inline">Ảnh đề</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenLibrary}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Bookmark className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Thư viện</span>
+                  {savedLabsCount > 0 && (
+                    <span className="rounded-full bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-700 tabular-nums">
+                      {savedLabsCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenOmnibox()}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2.5 text-xs font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98] sm:flex-initial whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-sky-300" />
+                  <span>Tạo Lab 3D</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1">
+              <span className="text-[11px] font-medium text-slate-400">Gợi ý nhanh:</span>
+              {OMNIBOX_SAMPLE_PROMPTS.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  onClick={() => onOpenOmnibox(sample.prompt)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-800"
+                >
+                  <span>{sample.label}</span>
+                  <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">
+                    {sample.shortDesc}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </motion.section>
         </div>
       </div>
 
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-12 lg:px-8 lg:pb-16">
+        {/* 2-Role Entry + 1-Tap AI↔3D Demo Strip */}
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+          className="mb-8 space-y-3"
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={onStartStudentFlow}
+              className="group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
+            >
+              <div className="flex min-w-0 items-start gap-3.5">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-blue-700">
+                  <GraduationCap className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-semibold text-slate-900">
+                    Dành cho Sinh viên
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    Vào thẳng Thực hành 3D &amp; gia sư AI gợi mở Socratic từng bước.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onStartInstructorFlow}
+              className="group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
+            >
+              <div className="flex min-w-0 items-start gap-3.5">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
+                  <Presentation className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-semibold text-slate-900">
+                    Dành cho Giảng viên
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    Mở nhanh Soạn bài AI từ PDF/giáo trình, Trình chiếu &amp; Live Poll QR.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/80 px-4 py-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              <Sparkles className="h-4 w-4 shrink-0 text-blue-700" />
+              <span>Thử nhanh AI điều khiển 3D trong 1 chạm:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {QUICK_AI_DEMOS.map((demo) => (
+                <button
+                  key={demo.id}
+                  type="button"
+                  onClick={() => onRunQuickDemo(demo)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-900 hover:text-white active:scale-[0.98]"
+                >
+                  <Play className="h-3 w-3 shrink-0" />
+                  <span>{demo.label}</span>
+                  <span className="hidden text-[10px] font-normal opacity-70 sm:inline">
+                    ({demo.shortDesc})
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onRunQuickDemo(GHOST_QUICK_DEMO)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 shadow-2xs transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white active:scale-[0.98]"
+              >
+                <Ghost className="h-3.5 w-3.5 shrink-0" />
+                <span>{GHOST_QUICK_DEMO.label}</span>
+              </button>
+            </div>
+          </div>
+        </motion.section>
+
         {/* Full-Width Key Numbers Strip */}
         <motion.section
           initial={{ opacity: 0, y: 12 }}
@@ -170,6 +359,62 @@ export function OverviewPage({
             <p className="mt-1 text-xs text-slate-500">Tiến độ của bạn ({progressPct}%)</p>
           </div>
         </motion.section>
+
+        {/* Compact Student Weak Topics Section (shown only when data exists) */}
+        {weakModules.length > 0 && (
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
+            className="mt-8 rounded-xl border border-amber-200/80 bg-amber-50/45 p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-700" />
+                <h2 className="font-display text-sm font-semibold text-slate-900">
+                  Phần cần ôn lại
+                </h2>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                Tổng hợp từ câu trắc nghiệm sai và thử thách 3D chưa đạt
+              </p>
+            </div>
+            <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {weakModules.map(({ moduleId, stat }) => {
+                const m = MODULE_MAP[moduleId];
+                if (!m) return null;
+                const unsolved = Math.max(0, stat.challengeAttempts - stat.challengeSolved);
+                return (
+                  <div
+                    key={moduleId}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-amber-200/70 bg-white px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900">
+                        <span className="mr-1.5 font-mono text-amber-700">{m.code}</span>
+                        {m.shortTitle}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {stat.quizWrong > 0 ? `Sai TN: ${stat.quizWrong} lần` : ''}
+                        {stat.quizWrong > 0 && unsolved > 0 ? ' · ' : ''}
+                        {unsolved > 0 ? `Thử thách chưa đạt: ${unsolved}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onPracticeWeakModule(moduleId)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#0F172A] px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3 w-3 text-sky-300" />
+                      <span>AI luyện lại</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
 
         {/* 3 Main Subject Categories */}
         <section className="mt-14">

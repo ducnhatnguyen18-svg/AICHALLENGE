@@ -184,6 +184,10 @@ export function buildShareSceneUrl(state: SharedSceneState, overrideOrigin?: str
     queryParts.push(`cv=${encodeURIComponent(state.cameraPreset)}`);
   }
 
+  if (state.ghostId && state.ghostId.trim()) {
+    queryParts.push(`ghost=${encodeURIComponent(state.ghostId.trim())}`);
+  }
+
   return `${base}/?${queryParts.join('&')}`;
 }
 
@@ -263,6 +267,11 @@ export function decodeSharedSceneFromSearch(search: string): SharedSceneState | 
     if (preset === 'default' || preset === 'top' || preset === 'front') {
       decoded.cameraPreset = preset;
     }
+  }
+
+  const rawGhost = sp.get('ghost')?.trim();
+  if (rawGhost && mod.misconceptions?.some((m) => m.id === rawGhost)) {
+    decoded.ghostId = rawGhost;
   }
 
   return decoded;

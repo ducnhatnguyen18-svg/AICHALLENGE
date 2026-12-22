@@ -5,21 +5,25 @@ import {
   CheckCircle2,
   Copy,
   Eye,
+  Ghost,
+  Loader2,
   Lock,
   Maximize2,
   Play,
   Radio,
+  Sparkles,
   Unlock,
   Users,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { MODULE_MAP } from '../data/curriculum';
 import {
   buildLivePollUrl,
   getSavedQrBaseOrigin,
   isPrivateDevHost,
 } from '../lib/sceneShare';
-import type { LivePollSnapshot } from '../types/instructor';
+import type { LivePollSnapshot, PollDiagnosis } from '../types/instructor';
 import type { ModuleId, ParamValues } from '../types/math';
 import type { CameraPreset } from '../types/sceneActions';
 import { QrCodeImage } from './QrCodeImage';
@@ -34,6 +38,8 @@ interface LivePollModalProps {
     params?: ParamValues;
     customFormula?: string;
     camera?: CameraPreset;
+    playAnimation?: boolean;
+    ghostId?: string;
   }) => void;
   onClose: () => void;
 }
@@ -50,13 +56,47 @@ export function LivePollModal({
   const [copied, setCopied] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [baseOrigin, setBaseOrigin] = useState<string>(() => getSavedQrBaseOrigin());
+  const [diagnosis, setDiagnosis] = useState<PollDiagnosis | null>(null);
+  const [diagnosing, setDiagnosing] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setCopied(false);
     setZoomed(false);
     setBaseOrigin(getSavedQrBaseOrigin());
-  }, [open]);
+    setDiagnosis(null);
+    setDiagnosing(false);
+  }, [open, poll?.id]);
+
+  // Auto-diagnose top wrong answer when instructor reveals answers
+  useEffect(() => {
+    if (!open || !poll?.id || !poll.revealAnswer || !ownerToken) {
+      if (!poll?.revealAnswer) setDiagnosis(null);
+      return;
+    }
+    let cancelled = false;
+    setDiagnosing(true);
+    fetch(`/api/polls/${encodeURIComponent(poll.id)}/diagnose`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ownerToken }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { diagnosis?: PollDiagnosis } | null) => {
+        if (!cancelled && data?.diagnosis) {
+          setDiagnosis(data.diagnosis);
+        }
+      })
+      .catch(() => {
+        // Keep modal crisp without blocking error if network skips
+      })
+      .finally(() => {
+        if (!cancelled) setDiagnosing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, poll?.id, poll?.revealAnswer, poll?.totalVotes, ownerToken]);
 
   const pollLink = useMemo(
     () => (poll ? buildLivePollUrl(poll.id, baseOrigin || undefined) : ''),
@@ -274,20 +314,57 @@ export function LivePollModal({
                 })}
               </div>
 
-              {poll.revealAnswer && (poll.explanation || poll.commonTrap) && (
-                <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed">
-                  {poll.explanation && (
-                    <p className="text-slate-800">
-                      <strong className="text-emerald-700">Đáp án đúng:</strong> {poll.explanation}
-                    </p>
+              {poll.revealAnswer && (
+                <div className="mt-4 space-y-2.5">
+                  {/* Distribution & AI Misconception Diagnosis */}
+                  {(diagnosing || diagnosis) && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/75 p-3.5 text-xs leading-relaxed text-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-blue-900">
+                          {diagnosing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-700" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5 text-blue-700" />
+                          )}
+                          <span>
+                            {diagnosing
+                              ? 'Đang phân tích hiểu lầm phổ biến...'
+                              : diagnosis?.source === 'ai'
+                                ? 'Chẩn đoán AI từ kết quả lớp'
+                                : 'Tóm tắt chẩn đoán lớp học'}
+                          </span>
+                        </span>
+                      </div>
+                      {diagnosis && (
+                        <div className="mt-1.5 space-y-1">
+                          <p className="font-medium text-slate-900">{diagnosis.summary}</p>
+                          <p className="text-slate-700">{diagnosis.likelyMisconception}</p>
+                          {diagnosis.teachingTip && (
+                            <p className="text-[11px] font-medium text-blue-800">
+                              Gợi ý giảng: {diagnosis.teachingTip}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
-                  {poll.commonTrap && (
-                    <p className="flex items-start gap-1.5 text-amber-900">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      <span>
-                        <strong>Bẫy sai phổ biến:</strong> {poll.commonTrap}
-                      </span>
-                    </p>
+
+                  {(poll.explanation || poll.commonTrap) && (
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed">
+                      {poll.explanation && (
+                        <p className="text-slate-800">
+                          <strong className="text-emerald-700">Đáp án đúng:</strong> {poll.explanation}
+                        </p>
+                      )}
+                      {poll.commonTrap && (
+                        <p className="flex items-start gap-1.5 text-amber-900">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                          <span>
+                            <strong>Bẫy sai phổ biến:</strong> {poll.commonTrap}
+                          </span>
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -326,24 +403,61 @@ export function LivePollModal({
                   </button>
                 </div>
 
-                {poll.remediation && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onApplyRemediation({
-                        moduleId: poll.remediation!.moduleId,
-                        params: poll.remediation!.params,
-                        customFormula: poll.remediation!.customFormula,
-                        camera: poll.remediation!.camera,
-                      });
-                      onClose();
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    <span>Sửa sai ngay trên 3D</span>
-                  </button>
-                )}
+                {poll.remediation && (() => {
+                  const rem = poll.remediation;
+                  const targetMod = MODULE_MAP[rem.moduleId];
+                  const misconceptions = targetMod?.misconceptions ?? [];
+                  // Identify top wrong option from live votes (or diagnosis)
+                  const topWrongOpt =
+                    diagnosis?.topWrongOptionId ??
+                    poll.options
+                      .filter((o) => o.id !== poll.correctId && o.votes > 0)
+                      .sort((a, b) => b.votes - a.votes)[0]?.id;
+                  const matchedGhost =
+                    (topWrongOpt
+                      ? misconceptions.find((m) => m.wrongOptionIds?.includes(topWrongOpt))
+                      : undefined) ??
+                    (rem.ghostId ? misconceptions.find((m) => m.id === rem.ghostId) : undefined) ??
+                    misconceptions[0];
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onApplyRemediation({
+                          moduleId: rem.moduleId,
+                          params: matchedGhost?.recommendedParams
+                            ? { ...(rem.params ?? {}), ...matchedGhost.recommendedParams }
+                            : rem.params,
+                          customFormula: rem.customFormula,
+                          camera: matchedGhost?.recommendedCamera ?? rem.camera,
+                          playAnimation: matchedGhost ? false : rem.playAnimation,
+                          ghostId: matchedGhost?.id,
+                        });
+                        onClose();
+                      }}
+                      title={
+                        matchedGhost
+                          ? `Sửa sai kèm Bóng Ma 3D: ${matchedGhost.title}`
+                          : rem.label || 'Sửa sai ngay trên mô hình 3D'
+                      }
+                      className="inline-flex max-w-[290px] items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
+                    >
+                      {matchedGhost ? (
+                        <Ghost className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {matchedGhost
+                          ? `Sửa sai + Bóng ma: ${matchedGhost.title}`
+                          : rem.label
+                            ? `Sửa sai: ${rem.label.replace(/^Phản ví dụ:\s*/i, '')}`
+                            : 'Sửa sai ngay trên 3D'}
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           </motion.div>

@@ -12,6 +12,7 @@ export interface SharedSceneState {
   customFormula?: string;
   cameraPreset?: CameraPreset;
   cameraPose?: CameraPose;
+  ghostId?: string;
 }
 
 export interface InstructorPreset {
@@ -77,8 +78,32 @@ export interface LivePollSnapshot {
     params?: ParamValues;
     customFormula?: string;
     camera?: CameraPreset;
+    playAnimation?: boolean;
+    ghostId?: string;
     label?: string;
   };
   createdAt: number;
   expiresAt: number;
+}
+
+export interface PollDiagnosis {
+  summary: string;
+  likelyMisconception: string;
+  teachingTip: string;
+  topWrongOptionId?: 'a' | 'b' | 'c' | 'd';
+  topWrongPct?: number;
+  correctPct?: number;
+  source: 'ai' | 'local';
+}
+
+export interface StoryboardStep {
+  id: string;
+  title: string;
+  note: string;
+  moduleId: ModuleId;
+  params?: ParamValues;
+  customFormula?: string;
+  camera?: CameraPreset;
+  playAnimation?: boolean;
+  pollQuiz?: InstructorQuizItem;
 }
