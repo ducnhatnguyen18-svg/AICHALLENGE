@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, LogIn, Moon, Search, Settings, Sun } from 'lucide-react';
+import { ArrowLeft, Loader2, LogIn, Moon, Search, Settings, Sun } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import type { AuthModalTab } from './components/AuthModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -92,6 +92,36 @@ type ViewState =
   | { kind: 'custom-lab'; lab: CustomLabSpec }
   | { kind: 'studio'; mode: 'gallery' | 'playground'; remixOf?: GalleryCreation | null };
 
+function isSameView(a: ViewState, b: ViewState): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'subject' && b.kind === 'subject') return a.subjectId === b.subjectId;
+  if (a.kind === 'lab' && b.kind === 'lab') return a.moduleId === b.moduleId;
+  if (a.kind === 'custom-lab' && b.kind === 'custom-lab') return a.lab.id === b.lab.id;
+  if (a.kind === 'studio' && b.kind === 'studio') {
+    return a.mode === b.mode && (a.remixOf?.id ?? null) === (b.remixOf?.id ?? null);
+  }
+  return true;
+}
+
+function getViewLabel(v: ViewState): string {
+  switch (v.kind) {
+    case 'overview':
+      return 'Tổng quan';
+    case 'subject':
+      return v.subjectId === 'linear-algebra'
+        ? 'Đại số tuyến tính'
+        : v.subjectId === 'calculus-1'
+          ? 'Giải tích 1'
+          : 'Giải tích 2';
+    case 'lab':
+      return MODULE_MAP[v.moduleId]?.title ?? 'Phòng thí nghiệm';
+    case 'custom-lab':
+      return v.lab.title || 'Lab 3D tự tạo';
+    case 'studio':
+      return v.mode === 'gallery' ? 'Studio Sáng Tạo' : 'Bàn sáng tạo 3D';
+  }
+}
+
 export default function App() {
   const {
     user,
@@ -180,6 +210,40 @@ export default function App() {
   const [omniboxInitialPrompt, setOmniboxInitialPrompt] = useState('');
   const [sharedLabNotice, setSharedLabNotice] = useState<string | null>(null);
   const [galleryRefreshSignal, setGalleryRefreshSignal] = useState(0);
+  const [viewHistory, setViewHistory] = useState<ViewState[]>([]);
+  const viewHistoryRef = useRef<ViewState[]>([]);
+  const prevViewRef = useRef<ViewState>(view);
+  const goingBackRef = useRef(false);
+
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    if (goingBackRef.current) {
+      goingBackRef.current = false;
+      prevViewRef.current = view;
+      return;
+    }
+    if (!isSameView(prev, view)) {
+      const nextStack = [...viewHistoryRef.current.slice(-29), prev];
+      viewHistoryRef.current = nextStack;
+      setViewHistory(nextStack);
+      prevViewRef.current = view;
+    }
+  }, [view]);
+
+  const handleGoBack = useCallback(() => {
+    const stack = viewHistoryRef.current;
+    if (stack.length === 0) return;
+    const target = stack[stack.length - 1];
+    const nextStack = stack.slice(0, -1);
+    viewHistoryRef.current = nextStack;
+    goingBackRef.current = true;
+    setViewHistory(nextStack);
+    if (target.kind === 'lab') {
+      setLastModuleId(target.moduleId);
+    }
+    setView(target);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   useEffect(() => {
     try {
@@ -593,6 +657,7 @@ export default function App() {
   }, [settings.themeMode, updateSettings]);
 
   const hideTopChrome = view.kind === 'lab' && presenterMode;
+  const previousView = viewHistory.length > 0 ? viewHistory[viewHistory.length - 1] : null;
 
   if (activePollId) {
     return (
@@ -622,17 +687,31 @@ export default function App() {
         {/* Strict 3-zone Top Bar Contract (hidden in Presenter Mode) */}
         {!hideTopChrome && (
         <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-2 border-b border-slate-200/90 bg-white/95 px-3 backdrop-blur-md sm:gap-6 sm:px-6 lg:gap-8 lg:px-8">
-          {/* Zone 1: Single text element wordmark */}
-          <button
-            type="button"
-            onClick={() => {
-              setView({ kind: 'overview' });
-              window.scrollTo({ top: 0, behavior: 'auto' });
-            }}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 transition-opacity hover:opacity-80 whitespace-nowrap shrink-0"
-          >
-            MathHelp
-          </button>
+          {/* Zone 1: Back button (when history exists) + wordmark */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {previousView && (
+              <button
+                type="button"
+                onClick={handleGoBack}
+                title={`Quay lại: ${getViewLabel(previousView)}`}
+                aria-label={`Quay lại ${getViewLabel(previousView)}`}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Quay lại</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setView({ kind: 'overview' });
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
+              className="font-display text-lg font-bold tracking-tight text-slate-900 transition-opacity hover:opacity-80 whitespace-nowrap shrink-0"
+            >
+              MathHelp
+            </button>
+          </div>
 
           {/* Zone 2: concise single-line text nav links with spring sliding indicator */}
           <nav className="hidden h-full items-center gap-4 lg:gap-6 md:flex">
