@@ -1979,6 +1979,673 @@ async function startServer() {
     };
   };
 
+  const ALLOWED_EXTRACTED_TOPICS = new Set(['linear_algebra', 'calculus_1', 'calculus_2']);
+
+  app.post('/api/custom-lab/extract', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`extract:${clientIp}`, 18)) {
+      res.status(429).json({ error: 'Bạn quét đề bài hơi nhanh. Vui lòng chờ một lát rồi thử lại.' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const { image, error: imageError } = sanitizeImage(body.image);
+    if (imageError) {
+      res.status(400).json({ error: imageError });
+      return;
+    }
+    const rawText = sanitizeText(body.problem, 2000);
+    if (!rawText && !image) {
+      res.status(400).json({ error: 'Vui lòng cung cấp ảnh hoặc văn bản đề bài để trích xuất.' });
+      return;
+    }
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Chưa tìm thấy khóa GEMINI_API_KEY trên máy chủ. Hãy kiểm tra phần Settings > Secrets.',
+      });
+      return;
+    }
+
+    const systemInstruction = [
+      'Bạn là một module trích xuất đề bài toán học, KHÔNG được giải bài toán, KHÔNG được suy diễn thêm bất kỳ dữ kiện nào ngoài những gì xuất hiện trong ảnh/văn bản đầu vào.',
+      'Nhiệm vụ: Đọc ảnh/văn bản đề bài sinh viên cung cấp, trích xuất thuần túy, trả về ĐÚNG định dạng JSON theo schema.',
+      'QUY TẮC BẮT BUỘC:',
+      '- topic chỉ nhận một trong: "linear_algebra", "calculus_1", "calculus_2", hoặc "" nếu không xác định được.',
+      '- subtopic: chuyên đề cụ thể (vd: dinh_thuc, gioi_han, dao_ham, tich_phan, cuc_tri_ham_nhieu_bien).',
+      '- raw_problem_text: chép lại chính xác đề bài, giữ nguyên ký hiệu toán học.',
+      '- given_values: danh sách các cặp { name, value } chỉ lấy dữ kiện có mặt rõ ràng trong đề.',
+      '- question_asked: câu hỏi/yêu cầu chính xác của đề.',
+      '- confidence: số từ 0 đến 1 thể hiện mức độ chắc chắn đã đọc đúng đề; hạ thấp nếu ảnh mờ hoặc chữ viết tay khó đọc.',
+      '- ambiguous_parts: liệt kê mọi phần mờ/không rõ ràng/khó đọc, để mảng rỗng nếu không có. KHÔNG được đoán mò giá trị.',
+      '- Nếu confidence < 0.6, đặt needs_human_review = true.',
+      '- TUYỆT ĐỐI không giải bài toán, không tính toán bất kỳ con số nào.',
+    ].join('\n');
+
+    const userText = rawText
+      ? `Văn bản đề bài đầu vào:\n${rawText}\n\nHãy trích xuất thuần túy thành JSON (không giải bài).`
+      : 'Hãy đọc đề bài trong ảnh đính kèm và trích xuất thuần túy thành JSON (không giải bài).';
+
+    const inputPayload = image
+      ? [
+          { type: 'image' as const, mime_type: image.mimeType, data: image.data },
+          { type: 'text' as const, text: userText },
+        ]
+      : userText;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const response = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: systemInstruction,
+          input: inputPayload,
+          generation_config: { thinking_level: 'low' },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                topic: {
+                  type: 'string',
+                  description: 'One of linear_algebra, calculus_1, calculus_2, or empty string if unknown.',
+                },
+                subtopic: { type: 'string' },
+                raw_problem_text: { type: 'string' },
+                given_values: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      value: { type: 'string' },
+                    },
+                    required: ['name', 'value'],
+                  },
+                },
+                question_asked: { type: 'string' },
+                confidence: { type: 'number' },
+                ambiguous_parts: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+                needs_human_review: { type: 'boolean' },
+              },
+              required: [
+                'topic',
+                'subtopic',
+                'raw_problem_text',
+                'given_values',
+                'question_asked',
+                'confidence',
+                'ambiguous_parts',
+              ],
+            },
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('EXTRACT_TIMEOUT')), 20000);
+        }),
+      ]);
+
+      const rawOutput = (response.output_text ?? '').trim();
+      if (!rawOutput) {
+        res.status(502).json({ error: 'Mô hình AI chưa trả về kết quả trích xuất. Vui lòng thử lại.' });
+        return;
+      }
+
+      const jsonMatch = rawOutput.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        res.status(502).json({ error: 'Dữ liệu trích xuất không đúng định dạng JSON.' });
+        return;
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const rawTopic = typeof parsed.topic === 'string' ? parsed.topic.trim() : '';
+      const topic = ALLOWED_EXTRACTED_TOPICS.has(rawTopic)
+        ? (rawTopic as 'linear_algebra' | 'calculus_1' | 'calculus_2')
+        : null;
+      const subtopic = sanitizeText(parsed.subtopic, 80);
+      const rawProblemText = sanitizeText(parsed.raw_problem_text, 2000);
+      const questionAsked = sanitizeText(parsed.question_asked, 400);
+
+      const givenValues: Record<string, string> = {};
+      if (Array.isArray(parsed.given_values)) {
+        for (const item of parsed.given_values.slice(0, 16)) {
+          if (item && typeof item === 'object') {
+            const k = sanitizeText((item as Record<string, unknown>).name, 60);
+            const v = sanitizeText((item as Record<string, unknown>).value, 240);
+            if (k && v) givenValues[k] = v;
+          }
+        }
+      } else if (parsed.given_values && typeof parsed.given_values === 'object') {
+        const entries = Object.entries(parsed.given_values as Record<string, unknown>).slice(0, 16);
+        for (const [rawKey, rawVal] of entries) {
+          const k = sanitizeText(rawKey, 60);
+          const v = sanitizeText(rawVal, 240);
+          if (k && v) givenValues[k] = v;
+        }
+      }
+
+      const ambiguousParts: string[] = Array.isArray(parsed.ambiguous_parts)
+        ? parsed.ambiguous_parts
+            .map((p) => sanitizeText(p, 240))
+            .filter(Boolean)
+            .slice(0, 10)
+        : [];
+
+      const rawConf = typeof parsed.confidence === 'number' && Number.isFinite(parsed.confidence)
+        ? parsed.confidence
+        : 0.5;
+      const confidence = Math.max(0, Math.min(1, Number(rawConf.toFixed(2))));
+
+      const extraction: {
+        topic: 'linear_algebra' | 'calculus_1' | 'calculus_2' | null;
+        subtopic: string;
+        raw_problem_text: string;
+        given_values: Record<string, string>;
+        question_asked: string;
+        confidence: number;
+        ambiguous_parts: string[];
+        needs_human_review?: boolean;
+      } = {
+        topic,
+        subtopic,
+        raw_problem_text: rawProblemText,
+        given_values: givenValues,
+        question_asked: questionAsked,
+        confidence,
+        ambiguous_parts: ambiguousParts,
+      };
+      if (confidence < 0.6 || parsed.needs_human_review === true) {
+        extraction.needs_human_review = true;
+      }
+
+      res.json({ extraction });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'EXTRACT_TIMEOUT') {
+        res.status(504).json({ error: 'Quá thời gian trích xuất đề bài. Vui lòng thử ảnh rõ hơn hoặc gõ trực tiếp.' });
+        return;
+      }
+      res.status(502).json({ error: 'Không thể trích xuất đề bài lúc này. Vui lòng thử lại hoặc nhập trực tiếp.' });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
+  app.post('/api/custom-lab/solve', express.json({ limit: '256kb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`solve:${clientIp}`, 14)) {
+      res.status(429).json({ error: 'Bạn gọi giải toán hơi nhanh. Vui lòng chờ một lát nhé.' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawExt =
+      body.extraction && typeof body.extraction === 'object'
+        ? (body.extraction as Record<string, unknown>)
+        : null;
+    if (!rawExt) {
+      res.status(400).json({ error: 'insufficient_data', reason: 'Thiếu dữ liệu JSON từ module Extractor.' });
+      return;
+    }
+
+    const ambiguousParts = Array.isArray(rawExt.ambiguous_parts)
+      ? rawExt.ambiguous_parts.map((p) => sanitizeText(p, 240)).filter(Boolean).slice(0, 10)
+      : [];
+    const rawConf =
+      typeof rawExt.confidence === 'number' && Number.isFinite(rawExt.confidence)
+        ? rawExt.confidence
+        : 0;
+    const needsHumanReview = rawExt.needs_human_review === true || rawConf < 0.6;
+    const rawProblemText = sanitizeText(rawExt.raw_problem_text, 2000);
+
+    // Hard stop: never guess when Extractor flagged ambiguous parts or needs_human_review
+    if (ambiguousParts.length > 0 || needsHumanReview) {
+      const reasonParts: string[] = [];
+      if (needsHumanReview) {
+        reasonParts.push(`Độ tin cậy trích xuất thấp (${Math.round(Math.max(0, Math.min(1, rawConf)) * 100)}%, cần rà soát).`);
+      }
+      if (ambiguousParts.length > 0) {
+        reasonParts.push(`Còn phần chưa rõ: ${ambiguousParts.join('; ')}`);
+      }
+      res.status(422).json({
+        error: 'insufficient_data',
+        reason: reasonParts.join(' '),
+      });
+      return;
+    }
+
+    if (!rawProblemText) {
+      res.status(422).json({
+        error: 'insufficient_data',
+        reason: 'Không có nội dung đề bài (raw_problem_text) từ Extractor.',
+      });
+      return;
+    }
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Chưa tìm thấy khóa GEMINI_API_KEY trên máy chủ. Hãy kiểm tra phần Settings > Secrets.',
+      });
+      return;
+    }
+
+    const cleanTopic =
+      typeof rawExt.topic === 'string' && ALLOWED_EXTRACTED_TOPICS.has(rawExt.topic.trim())
+        ? rawExt.topic.trim()
+        : null;
+    const cleanGiven: Record<string, string> = {};
+    if (rawExt.given_values && typeof rawExt.given_values === 'object' && !Array.isArray(rawExt.given_values)) {
+      for (const [k, v] of Object.entries(rawExt.given_values as Record<string, unknown>).slice(0, 16)) {
+        const sk = sanitizeText(k, 60);
+        const sv = sanitizeText(v, 240);
+        if (sk && sv) cleanGiven[sk] = sv;
+      }
+    }
+    const extractorJson = {
+      topic: cleanTopic,
+      subtopic: sanitizeText(rawExt.subtopic, 80),
+      raw_problem_text: rawProblemText,
+      given_values: cleanGiven,
+      question_asked: sanitizeText(rawExt.question_asked, 400),
+      confidence: Math.max(0, Math.min(1, Number(rawConf.toFixed(2)))),
+      ambiguous_parts: ambiguousParts,
+    };
+
+    const allowedModulesSummary = Object.entries(MODULE_PARAM_BOUNDS)
+      .map(([modId, bounds]) => {
+        const keys = Object.entries(bounds)
+          .map(([k, [lo, hi]]) => `${k}[${lo}..${hi}]`)
+          .join(', ');
+        return `- ${modId}: ${keys}`;
+      })
+      .join('\n');
+
+    const systemInstruction = [
+      'Bạn là module giải toán, nhận đầu vào là JSON đã được trích xuất từ module Extractor (không phải ảnh gốc).',
+      'Giải bài toán từng bước tường minh bằng tiếng Việt, không nhảy bước, để module Critic có thể kiểm tra độc lập từng bước.',
+      'Nếu dữ liệu đề bài từ Extractor vẫn thiếu hoặc mâu thuẫn không thể giải chắc chắn, đặt insufficient_data = true và ghi rõ insufficient_reason.',
+      'scene_3d_params.scene_type BẮT BUỘC chọn ĐÚNG một trong các module ID hợp lệ sau (không tự sáng tạo field mới):',
+      allowedModulesSummary,
+      'scene_3d_params.parameters chỉ trả các cặp { name, value } là SỐ thực nằm đúng trong miền cho phép của scene_type đã chọn.',
+      'Mọi công thức expression_latex và final_answer.latex phải là LaTeX chuẩn (không bọc $$).',
+      'self_reported_confidence là số từ 0 đến 1.',
+    ].join('\n');
+
+    const userPrompt = `Dữ liệu đầu vào từ Extractor:\n${JSON.stringify(extractorJson, null, 2)}\n\nHãy giải bài toán từng bước và trả về JSON theo schema.`;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const response = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: systemInstruction,
+          input: userPrompt,
+          generation_config: { thinking_level: 'medium' },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                insufficient_data: { type: 'boolean' },
+                insufficient_reason: { type: 'string' },
+                solution_steps: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      step_number: { type: 'integer' },
+                      explanation: { type: 'string' },
+                      expression_latex: { type: 'string' },
+                    },
+                    required: ['step_number', 'explanation', 'expression_latex'],
+                  },
+                },
+                final_answer_value: { type: 'string' },
+                final_answer_latex: { type: 'string' },
+                scene_type: { type: 'string' },
+                scene_parameters: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      value: { type: 'number' },
+                    },
+                    required: ['name', 'value'],
+                  },
+                },
+                self_reported_confidence: { type: 'number' },
+              },
+              required: [
+                'insufficient_data',
+                'solution_steps',
+                'final_answer_value',
+                'final_answer_latex',
+                'scene_type',
+                'scene_parameters',
+                'self_reported_confidence',
+              ],
+            },
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('SOLVE_TIMEOUT')), 28000);
+        }),
+      ]);
+
+      const rawOutput = (response.output_text ?? '').trim();
+      const jsonMatch = rawOutput.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        res.status(502).json({ error: 'Dữ liệu lời giải không đúng định dạng JSON.' });
+        return;
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      if (parsed.insufficient_data === true) {
+        res.status(422).json({
+          error: 'insufficient_data',
+          reason:
+            sanitizeText(parsed.insufficient_reason, 360) ||
+            'Đề bài chưa đủ dữ kiện để giải chính xác.',
+        });
+        return;
+      }
+
+      const steps = Array.isArray(parsed.solution_steps)
+        ? parsed.solution_steps
+            .slice(0, 16)
+            .map((item, idx) => {
+              const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+              return {
+                step_number:
+                  typeof obj.step_number === 'number' && Number.isFinite(obj.step_number)
+                    ? Math.max(1, Math.round(obj.step_number))
+                    : idx + 1,
+                explanation: sanitizeText(obj.explanation, 500),
+                expression_latex: sanitizeText(obj.expression_latex, 400),
+              };
+            })
+            .filter((s) => s.explanation || s.expression_latex)
+        : [];
+
+      const rawSceneType = typeof parsed.scene_type === 'string' ? parsed.scene_type.trim() : '';
+      const fallbackByTopic: Record<string, string> = {
+        linear_algebra: 'la-transform',
+        calculus_1: 'c1-derivative',
+        calculus_2: 'c2-extrema',
+      };
+      const sceneType = VALID_MODULE_IDS.has(rawSceneType)
+        ? rawSceneType
+        : fallbackByTopic[cleanTopic ?? ''] ?? 'la-transform';
+      const bounds = MODULE_PARAM_BOUNDS[sceneType] ?? {};
+      const parameters: Record<string, number> = {};
+      if (Array.isArray(parsed.scene_parameters)) {
+        for (const item of parsed.scene_parameters.slice(0, 16)) {
+          if (!item || typeof item !== 'object') continue;
+          const name = typeof (item as Record<string, unknown>).name === 'string'
+            ? ((item as Record<string, unknown>).name as string).trim()
+            : '';
+          const value = (item as Record<string, unknown>).value;
+          if (!name || typeof value !== 'number' || !Number.isFinite(value)) continue;
+          const range = bounds[name];
+          if (!range) continue;
+          const clamped = Math.max(range[0], Math.min(range[1], Number(value.toFixed(3))));
+          parameters[name] = clamped;
+        }
+      }
+
+      const rawSelfConf =
+        typeof parsed.self_reported_confidence === 'number' &&
+        Number.isFinite(parsed.self_reported_confidence)
+          ? parsed.self_reported_confidence
+          : 0.7;
+
+      const solution = {
+        solution_steps: steps,
+        final_answer: {
+          value: sanitizeText(parsed.final_answer_value, 240),
+          latex: sanitizeText(parsed.final_answer_latex, 320),
+        },
+        scene_3d_params: {
+          scene_type: sceneType,
+          parameters,
+        },
+        self_reported_confidence: Math.max(0, Math.min(1, Number(rawSelfConf.toFixed(2)))),
+      };
+
+      res.json(solution);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'SOLVE_TIMEOUT') {
+        res.status(504).json({ error: 'Quá thời gian giải toán. Vui lòng thử lại.' });
+        return;
+      }
+      res.status(502).json({ error: 'Không thể giải bài toán lúc này. Vui lòng thử lại.' });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
+  app.post('/api/custom-lab/critic', express.json({ limit: '256kb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`critic:${clientIp}`, 14)) {
+      res.status(429).json({ error: 'Bạn gọi kiểm chứng hơi nhanh. Vui lòng chờ một lát nhé.' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawProblemText = sanitizeText(body.raw_problem_text, 2000);
+    const rawSolver =
+      body.solver && typeof body.solver === 'object'
+        ? (body.solver as Record<string, unknown>)
+        : null;
+
+    if (!rawProblemText || !rawSolver) {
+      res.status(400).json({ error: 'Thiếu đề bài gốc (raw_problem_text) hoặc kết quả từ Solver.' });
+      return;
+    }
+
+    const solverFinalObj =
+      rawSolver.final_answer && typeof rawSolver.final_answer === 'object'
+        ? (rawSolver.final_answer as Record<string, unknown>)
+        : {};
+    const solverAnswerValue = sanitizeText(solverFinalObj.value, 240);
+    const solverAnswerLatex = sanitizeText(solverFinalObj.latex, 320);
+    const solverAnswerDisplay = solverAnswerValue || solverAnswerLatex;
+
+    const solverSteps = Array.isArray(rawSolver.solution_steps)
+      ? rawSolver.solution_steps.slice(0, 16).map((item, idx) => {
+          const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+          return {
+            step_number:
+              typeof obj.step_number === 'number' && Number.isFinite(obj.step_number)
+                ? Math.max(1, Math.round(obj.step_number))
+                : idx + 1,
+            explanation: sanitizeText(obj.explanation, 500),
+            expression_latex: sanitizeText(obj.expression_latex, 400),
+          };
+        })
+      : [];
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Chưa tìm thấy khóa GEMINI_API_KEY trên máy chủ. Hãy kiểm tra phần Settings > Secrets.',
+      });
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // Stage 1 (TRUE BLIND SOLVE): Critic sees ONLY raw_problem_text — zero access to Solver output
+      const blindSolvePrompt = `Đề bài gốc:\n${rawProblemText}\n\nHãy tự giải độc lập hoàn toàn từ đầu và ghi lại đáp án cuối cùng của chính bạn kèm tóm tắt các bước chính.`;
+      const blindResponse = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: [
+            'Bạn là giáo sư toán học khó tính đang tự giải độc lập một đề bài.',
+            'Tự tính cẩn thận từng bước từ đầu, kiểm tra lại dấu, điều kiện biên và các lỗi thường gặp.',
+            'Trả về đúng JSON theo schema gồm my_independent_answer (đáp án cuối ngắn gọn, rõ ràng) và independent_steps_summary.',
+          ].join('\n'),
+          input: blindSolvePrompt,
+          generation_config: { thinking_level: 'medium' },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                my_independent_answer: { type: 'string' },
+                independent_steps_summary: { type: 'string' },
+              },
+              required: ['my_independent_answer', 'independent_steps_summary'],
+            },
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('CRITIC_TIMEOUT')), 22000);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+
+      const blindRaw = (blindResponse.output_text ?? '').trim();
+      const blindMatch = blindRaw.match(/\{[\s\S]*\}/);
+      if (!blindMatch) {
+        res.status(502).json({ error: 'Critic không trả về JSON hợp lệ ở bước tự giải độc lập.' });
+        return;
+      }
+      const blindParsed = JSON.parse(blindMatch[0]) as Record<string, unknown>;
+      const lockedIndependentAnswer = sanitizeText(blindParsed.my_independent_answer, 320);
+      const independentSummary = sanitizeText(blindParsed.independent_steps_summary, 1000);
+      if (!lockedIndependentAnswer) {
+        res.status(502).json({ error: 'Critic chưa tạo được đáp án độc lập.' });
+        return;
+      }
+
+      // Stage 2 (COMPARE & JUDGE): Now compare locked independent answer against Solver JSON
+      const solverSummary = {
+        solution_steps: solverSteps,
+        final_answer: {
+          value: solverAnswerValue,
+          latex: solverAnswerLatex,
+        },
+        self_reported_confidence:
+          typeof rawSolver.self_reported_confidence === 'number'
+            ? rawSolver.self_reported_confidence
+            : undefined,
+      };
+
+      const comparePrompt = [
+        `Đề bài gốc:\n${rawProblemText}`,
+        '',
+        `Đáp án độc lập BẠN ĐÃ TỰ GIẢI (đã khóa từ Bước 1):\n${lockedIndependentAnswer}`,
+        `Tóm tắt cách giải của bạn:\n${independentSummary}`,
+        '',
+        `Lời giải của module Solver để đối chiếu (Bước 2):\n${JSON.stringify(solverSummary, null, 2)}`,
+        '',
+        'Hãy so sánh kỹ từng bước của Solver với kết quả độc lập của bạn, kiểm tra lỗi ngộ nhận phổ biến (common misconception), và trả JSON theo schema.',
+      ].join('\n');
+
+      const judgeResponse = await Promise.race([
+        ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: [
+            'Bạn là module kiểm chứng độc lập, đóng vai giáo sư chấm bài khó tính.',
+            'Đáp án độc lập từ Bước 1 đã được khóa cứng — không sửa lại nó để chiều theo Solver.',
+            'QUY TẮC BẮT BUỘC:',
+            '- match = true chỉ khi đáp án của Solver tương đương toán học với đáp án độc lập của bạn.',
+            '- Nếu match = false, discrepancy_detail PHẢI nêu chính xác bước nào lệch và vì sao.',
+            '- Ngay cả khi hai đáp án khớp nhau, nếu nghi ngờ cả hai cùng dính một lỗi/ngộ nhận toán học phổ biến (common misconception), PHẢI đặt verdict = "flagged_for_review" và giải thích rõ trong discrepancy_detail.',
+            '- Chỉ đặt verdict = "approved" khi: match = true VÀ confidence_in_verdict >= 0.85 VÀ không có nghi ngờ lỗi phổ biến.',
+          ].join('\n'),
+          input: comparePrompt,
+          generation_config: { thinking_level: 'low' },
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                match: { type: 'boolean' },
+                discrepancy_detail: { type: 'string' },
+                verdict: {
+                  type: 'string',
+                  description: 'One of approved, flagged_for_review, rejected.',
+                },
+                confidence_in_verdict: { type: 'number' },
+              },
+              required: ['match', 'discrepancy_detail', 'verdict', 'confidence_in_verdict'],
+            },
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('CRITIC_TIMEOUT')), 20000);
+        }),
+      ]);
+
+      const judgeRaw = (judgeResponse.output_text ?? '').trim();
+      const judgeMatch = judgeRaw.match(/\{[\s\S]*\}/);
+      if (!judgeMatch) {
+        res.status(502).json({ error: 'Critic không trả về JSON hợp lệ ở bước đối chiếu.' });
+        return;
+      }
+      const judgeParsed = JSON.parse(judgeMatch[0]) as Record<string, unknown>;
+      const match = judgeParsed.match === true;
+      const discrepancyDetail = sanitizeText(judgeParsed.discrepancy_detail, 700);
+      const rawConf =
+        typeof judgeParsed.confidence_in_verdict === 'number' &&
+        Number.isFinite(judgeParsed.confidence_in_verdict)
+          ? judgeParsed.confidence_in_verdict
+          : 0.5;
+      const confidenceInVerdict = Math.max(0, Math.min(1, Number(rawConf.toFixed(2))));
+
+      const rawVerdict = typeof judgeParsed.verdict === 'string' ? judgeParsed.verdict.trim() : '';
+      let verdict: 'approved' | 'flagged_for_review' | 'rejected' =
+        rawVerdict === 'approved' || rawVerdict === 'flagged_for_review' || rawVerdict === 'rejected'
+          ? rawVerdict
+          : match
+            ? 'flagged_for_review'
+            : 'rejected';
+
+      // Deterministic server-side enforcement of the strict approval rule
+      if (verdict === 'approved' && (!match || confidenceInVerdict < 0.85)) {
+        verdict = match ? 'flagged_for_review' : 'rejected';
+      }
+      if (!match && verdict === 'approved') {
+        verdict = 'rejected';
+      }
+
+      res.json({
+        my_independent_answer: lockedIndependentAnswer,
+        solver_answer: solverAnswerDisplay,
+        match,
+        discrepancy_detail: discrepancyDetail,
+        verdict,
+        confidence_in_verdict: confidenceInVerdict,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'CRITIC_TIMEOUT') {
+        res.status(504).json({ error: 'Quá thời gian kiểm chứng độc lập. Vui lòng thử lại.' });
+        return;
+      }
+      res.status(502).json({ error: 'Không thể chạy kiểm chứng Critic lúc này. Vui lòng thử lại.' });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
   app.post('/api/custom-lab/generate', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`custom-lab:${clientIp}`, 12)) {
@@ -2081,6 +2748,230 @@ async function startServer() {
       res.json({ lab: buildFallbackCustomLab(problem), source: 'template' });
     } finally {
       if (timer) clearTimeout(timer);
+    }
+  });
+
+  const parseJsonSafely = (rawText: string | undefined): Record<string, unknown> | null => {
+    const raw = (rawText ?? '').trim();
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    try {
+      const parsed: unknown = JSON.parse(jsonMatch[0]);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const runInteractionWithTimeout = async <T,>(promise: Promise<T>, label: string, ms = 24000): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label}_TIMEOUT`)), ms);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  app.post('/api/custom-lab/generate-verified', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`custom-lab-verified:${clientIp}`, 12)) {
+      res.status(429).json({ error: 'Bạn tạo phòng Lab hơi nhanh. Vui lòng chờ một lát nhé.' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const { image, error: imageError } = sanitizeImage(body.image);
+    if (imageError) {
+      res.status(400).json({ error: imageError });
+      return;
+    }
+    const rawProblem = sanitizeText(body.problem, 1200);
+    const problem =
+      rawProblem ||
+      (image
+        ? 'Hãy đọc bài toán trong ảnh này và xây dựng một Phòng Lab 3D tương tác hoàn chỉnh cho nó.'
+        : '');
+    if (!problem) {
+      res.status(400).json({ error: 'Vui lòng dán đề bài, gõ công thức hoặc đính kèm ảnh đề giấy.' });
+      return;
+    }
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.json({ lab: buildFallbackCustomLab(problem), source: 'template' });
+      return;
+    }
+
+    try {
+      // Bước 1: Extractor — chỉ đọc đề, không giải
+      const extractorPrompt = [
+        'Bạn là module trích xuất đề bài toán học, KHÔNG được giải bài toán, KHÔNG suy diễn thêm dữ kiện ngoài ảnh/văn bản đầu vào.',
+        'Trả về DUY NHẤT JSON: { "topic": "...", "subtopic": "...", "raw_problem_text": "...", "given_values": {}, "question_asked": "...", "confidence": 0-1, "ambiguous_parts": [] }',
+        'Nếu confidence < 0.6, thêm field "needs_human_review": true. Không đoán mò nếu ảnh mờ/chữ khó đọc.',
+      ].join('\n');
+
+      const extractorInput = image
+        ? [
+            { type: 'image' as const, mime_type: image.mimeType, data: image.data },
+            { type: 'text' as const, text: `${extractorPrompt}\n\nGhi chú thêm: ${problem}` },
+          ]
+        : `${extractorPrompt}\n\nĐề bài đầu vào: ${problem}`;
+
+      const extractorRes = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: extractorInput,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'CUSTOM_LAB_EXTRACTOR',
+        24000,
+      );
+      const extracted = parseJsonSafely(extractorRes.output_text);
+      const ambiguousParts = Array.isArray(extracted?.ambiguous_parts)
+        ? extracted.ambiguous_parts.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : [];
+      const extractedConfidence =
+        typeof extracted?.confidence === 'number' && Number.isFinite(extracted.confidence)
+          ? extracted.confidence
+          : 1;
+
+      if (extracted?.needs_human_review === true || extractedConfidence < 0.6 || ambiguousParts.length > 0) {
+        res.json({
+          status: 'needs_review',
+          reason: ambiguousParts.length > 0 ? ambiguousParts : ['Đề bài chưa đủ rõ ràng hoặc độ tin cậy thấp (< 0.6).'],
+          lab: buildFallbackCustomLab(problem),
+          source: 'template',
+        });
+        return;
+      }
+
+      // Bước 2: Solver — giải + sinh scene 3D theo ĐÚNG schema compilerPrompt của endpoint cũ
+      const solverPrompt = [
+        'Bạn là bộ biên dịch Toán → Phòng Lab 3D tương tác (JSON). Nhiệm vụ: nhận bất kỳ bài toán toán học nào (văn bản hoặc ảnh đề giấy) và xuất DUY NHẤT 1 đối tượng JSON hợp lệ theo cấu trúc sau (không thêm markdown ngoài JSON):',
+        '{',
+        '  "title": "Tiêu đề ngắn tiếng Việt",',
+        '  "topic": "linear-algebra" | "calculus-1" | "calculus-2" | "optimization" | "geometry",',
+        '  "summary": "1 câu mô tả mô hình 3D",',
+        '  "problemStatement": "Tóm tắt đề bài",',
+        '  "mainFormulaLatex": "Công thức KaTeX chính",',
+        '  "intuition": "1 câu hướng dẫn kéo thanh trượt để hiểu bản chất",',
+        '  "parameters": [{ "key": "a", "label": "Tên tham số", "symbolLatex": "a", "min": -2, "max": 2, "step": 0.1, "defaultValue": 1 }], // 1..4 thanh trượt thật',
+        '  "scene": {',
+        '    "mode": "2d" | "3d",',
+        '    "xMin": -2.5, "xMax": 2.5, "yMin": -2.5, "yMax": 2.5,',
+        '    "elements": [',
+        '      // Chọn 2..6 phần tử phù hợp nhất từ các loại sau (biểu thức dùng biến x,y,t và các key của parameters; dùng * cho nhân, ^ cho lũy thừa, KHÔNG dùng LaTeX trong expr):',
+        '      { "type": "curve2d", "expr": "...", "xMin": "-2", "xMax": "2", "color": "#0F766E", "label": "..." }',
+        '      { "type": "area2d", "exprTop": "...", "exprBottom": "0", "aExpr": "0", "bExpr": "b", "color": "#0D9488", "opacity": 0.34 }',
+        '      { "type": "revolution3d", "expr": "...", "aExpr": "0", "bExpr": "b", "sweepDegExpr": "angle", "color": "#0D9488", "opacity": 0.78 }',
+        '      { "type": "surface3d", "expr": "...", "opacity": 0.86, "wireframe": true, "contours": true }',
+        '      { "type": "contour3d", "expr": "...", "levelExpr": "c", "color": "#E11D48", "onSurface": true, "surfaceExpr": "...", "onFloor": true }',
+        '      { "type": "parametricCurve3d", "xExpr": "...", "yExpr": "...", "zExpr": "...", "tMin": -2, "tMax": 2, "color": "#E11D48" }',
+        '      { "type": "vector3d", "origin": ["0","0","0"], "end": ["1","0","0"], "color": "#DC2626", "label": "v" }',
+        '      { "type": "point3d", "coords": ["x0","y0","z0"], "color": "#E11D48", "label": "M*", "dropLine": true }',
+        '      { "type": "plane3d", "aExpr": "1", "bExpr": "1", "cExpr": "0", "dExpr": "c", "color": "#E11D48", "opacity": 0.22 }',
+        '      { "type": "parallelepiped3d", "v1": ["...","...","..."], "v2": ["...","...","..."], "v3": ["...","...","..."], "color": "#2563EB", "opacity": 0.3 }',
+        '    ]',
+        '  },',
+        '  "metrics": [{ "label": "Tên số liệu", "expr": "...", "kind": "expr" | "integral" | "revolutionVolume", "lowerExpr": "0", "aExpr": "0", "bExpr": "b", "digits": 2, "tone": "positive" | "accent" }],',
+        '  "legend": [{ "label": "...", "color": "#0F766E" }],',
+        '  "steps": [{ "title": "Bước 1", "explanation": "...", "latex": "..." }], // 3..4 bước ngắn gọn',
+        '  "similarExercises": [{ "prompt": "...", "hint": "...", "answerLatex": "..." }] // 2 bài tập tương tự',
+        '}',
+        'Quy tắc: Tất cả hệ số expr phải scale gọn trong khoảng [-2.5, 2.5] để nhìn đẹp trên 3D. Có thể dùng det3(a,b,c,d,e,f,g,h,i) cho định thức 3x3.',
+        `Đề bài đã trích xuất: ${JSON.stringify(extracted ?? { raw_problem_text: problem })}`,
+      ].join('\n');
+
+      const solverRes = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: solverPrompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'CUSTOM_LAB_SOLVER',
+        24000,
+      );
+      const solved = parseJsonSafely(solverRes.output_text);
+      const sanitizedLab = solved ? sanitizeCustomLabSpec(solved, problem) : null;
+
+      // Bước 3: Critic — tự giải độc lập rồi so sánh với lời giải Solver
+      const rawExtractedProblem =
+        typeof extracted?.raw_problem_text === 'string' && extracted.raw_problem_text.trim()
+          ? extracted.raw_problem_text.trim()
+          : problem;
+      const criticPrompt = [
+        'Bạn là giáo sư chấm bài khó tính. Tự giải lại đề bài gốc sau từ đầu, sau đó mới đối chiếu với lời giải cần kiểm tra.',
+        `Đề bài: ${rawExtractedProblem}`,
+        `Lời giải cần kiểm tra: ${JSON.stringify({ steps: solved?.steps, finalAnswer: solved?.mainFormulaLatex })}`,
+        'Trả về DUY NHẤT JSON: { "my_independent_answer": "...", "match": true|false, "discrepancy_detail": "...", "verdict": "approved"|"flagged_for_review"|"rejected", "confidence_in_verdict": 0-1 }',
+        'Chỉ "approved" khi match=true VÀ confidence_in_verdict >= 0.85.',
+      ].join('\n');
+
+      const criticRes = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: criticPrompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'CUSTOM_LAB_CRITIC',
+        24000,
+      );
+      const rawCritique = parseJsonSafely(criticRes.output_text);
+      const match = rawCritique?.match === true;
+      const confidenceInVerdict =
+        typeof rawCritique?.confidence_in_verdict === 'number' && Number.isFinite(rawCritique.confidence_in_verdict)
+          ? Math.max(0, Math.min(1, rawCritique.confidence_in_verdict))
+          : 0;
+      const modelVerdict =
+        rawCritique?.verdict === 'approved' ||
+        rawCritique?.verdict === 'flagged_for_review' ||
+        rawCritique?.verdict === 'rejected'
+          ? rawCritique.verdict
+          : match
+            ? 'flagged_for_review'
+            : 'rejected';
+      const enforcedVerdict =
+        modelVerdict === 'approved' && match && confidenceInVerdict >= 0.85
+          ? 'approved'
+          : match
+            ? 'flagged_for_review'
+            : 'rejected';
+
+      const critique = {
+        my_independent_answer:
+          typeof rawCritique?.my_independent_answer === 'string'
+            ? rawCritique.my_independent_answer.trim().slice(0, 600)
+            : '',
+        match,
+        discrepancy_detail:
+          typeof rawCritique?.discrepancy_detail === 'string'
+            ? rawCritique.discrepancy_detail.trim().slice(0, 800)
+            : '',
+        verdict: enforcedVerdict,
+        confidence_in_verdict: confidenceInVerdict,
+      };
+
+      if (critique.verdict === 'approved' && sanitizedLab) {
+        res.json({ lab: sanitizedLab, source: 'ai-verified', verification: critique });
+      } else {
+        res.json({
+          lab: sanitizedLab || buildFallbackCustomLab(problem),
+          source: 'ai-flagged',
+          verification: critique,
+        });
+      }
+    } catch {
+      res.json({ lab: buildFallbackCustomLab(problem), source: 'template' });
     }
   });
 

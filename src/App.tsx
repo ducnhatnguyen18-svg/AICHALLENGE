@@ -598,7 +598,7 @@ export default function App() {
       <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
         {/* Strict 3-zone Top Bar Contract (hidden in Presenter Mode) */}
         {!hideTopChrome && (
-        <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-8 border-b border-slate-200/90 bg-white/95 px-6 backdrop-blur-md lg:px-8">
+        <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-2 border-b border-slate-200/90 bg-white/95 px-3 backdrop-blur-md sm:gap-6 sm:px-6 lg:gap-8 lg:px-8">
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
@@ -702,10 +702,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleOpenAuth('login')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-2.5 sm:text-xs"
               >
                 <LogIn className="h-3.5 w-3.5 text-blue-600" />
-                <span className="hidden sm:inline">Đăng nhập</span>
+                <span>Đăng nhập</span>
               </button>
             )}
 
@@ -880,6 +880,14 @@ export default function App() {
               savedLabs={savedLabs}
               onClose={() => setOmniboxOpen(false)}
               onOpenCustomLab={handleOpenCustomLab}
+              onOpenSolvedScene={(scene) => {
+                handleSceneActions([
+                  {
+                    moduleId: scene.scene_type,
+                    params: scene.parameters,
+                  },
+                ]);
+              }}
               onDeleteLab={handleDeleteCustomLab}
             />
           </Suspense>

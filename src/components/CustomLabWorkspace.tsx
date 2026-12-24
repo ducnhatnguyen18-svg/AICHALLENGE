@@ -20,6 +20,7 @@ import {
   Play,
   QrCode,
   RotateCcw,
+  ShieldCheck,
   Sliders,
   Sparkles,
   X,
@@ -542,14 +543,33 @@ export function CustomLabWorkspace({
           </h1>
 
           <span
+            title={lab.verification?.discrepancy_detail || undefined}
             className={`hidden shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold md:inline-flex ${
-              lab.source === 'template'
-                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                : 'border-sky-200 bg-sky-50 text-sky-800'
+              lab.source === 'ai-verified'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : lab.source === 'ai-flagged'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : lab.source === 'template'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-sky-200 bg-sky-50 text-sky-800'
             }`}
           >
-            <Sparkles className="h-2.5 w-2.5" />
-            <span>{lab.source === 'template' ? 'Mẫu tương tác nhanh' : 'AI dựng 3D'}</span>
+            {lab.source === 'ai-verified' ? (
+              <>
+                <ShieldCheck className="h-3 w-3" />
+                <span>✓ Đã xác thực bởi 2 AI độc lập</span>
+              </>
+            ) : lab.source === 'ai-flagged' ? (
+              <>
+                <AlertTriangle className="h-3 w-3" />
+                <span>⚠ Cần giảng viên xem lại</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-2.5 w-2.5" />
+                <span>{lab.source === 'template' ? 'Mẫu tương tác nhanh' : 'AI dựng 3D'}</span>
+              </>
+            )}
           </span>
         </div>
 

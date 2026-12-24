@@ -146,16 +146,16 @@ export function OverviewPage({
               initial={{ opacity: 0, scale: 0.985 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.12, ease: EASE_OUT_EXPO }}
-              className="relative min-h-[300px] overflow-hidden rounded-xl border border-slate-200/90 bg-[#EEF2F6] shadow-xs lg:col-span-6 lg:min-h-[390px]"
+              className="relative min-h-[320px] overflow-hidden rounded-xl border border-slate-200/90 bg-[#EEF2F6] shadow-xs lg:col-span-6 lg:min-h-[390px]"
             >
-              <div className="aspect-[16/10] w-full min-h-[300px] lg:aspect-auto lg:h-full">
+              <div className="relative h-[320px] w-full sm:h-[360px] lg:h-full lg:min-h-[390px]">
                 <Suspense
                   fallback={
                     <img
                       src="/src/assets/images/hero_math_3d_studio_1797752533227.jpg"
                       alt="Minh họa đẳng cự 3D mặt yên ngựa, lưới tọa độ và các vectơ không gian"
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
+                      className="absolute inset-0 h-full w-full object-cover"
                     />
                   }
                 >

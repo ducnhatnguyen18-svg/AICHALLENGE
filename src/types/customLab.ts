@@ -1,3 +1,5 @@
+import type { ModuleId } from './math';
+
 export type CustomLabTopic =
   | 'linear-algebra'
   | 'calculus-1'
@@ -159,6 +161,14 @@ export interface CustomLabExercise {
   answerLatex: string;
 }
 
+export interface CustomLabVerification {
+  my_independent_answer?: string;
+  match?: boolean;
+  discrepancy_detail?: string;
+  verdict?: CriticVerdict;
+  confidence_in_verdict?: number;
+}
+
 export interface CustomLabSpec {
   id: string;
   title: string;
@@ -174,7 +184,8 @@ export interface CustomLabSpec {
   steps: CustomLabStep[];
   similarExercises: CustomLabExercise[];
   createdAt: number;
-  source?: 'ai' | 'template';
+  source?: 'ai' | 'template' | 'ai-verified' | 'ai-flagged';
+  verification?: CustomLabVerification;
 }
 
 export interface OmniboxSamplePrompt {
@@ -183,3 +194,51 @@ export interface OmniboxSamplePrompt {
   shortDesc: string;
   prompt: string;
 }
+
+export type ExtractedTopic = 'linear_algebra' | 'calculus_1' | 'calculus_2';
+
+export interface ExtractedProblem {
+  topic: ExtractedTopic | null;
+  subtopic: string;
+  raw_problem_text: string;
+  given_values: Record<string, string>;
+  question_asked: string;
+  confidence: number;
+  ambiguous_parts: string[];
+  needs_human_review?: boolean;
+}
+
+export interface SolverStep {
+  step_number: number;
+  explanation: string;
+  expression_latex: string;
+}
+
+export interface SolverScene3DParams {
+  scene_type: ModuleId;
+  parameters: Record<string, number>;
+}
+
+export interface SolverResult {
+  solution_steps: SolverStep[];
+  final_answer: {
+    value: string;
+    latex: string;
+  };
+  scene_3d_params: SolverScene3DParams;
+  self_reported_confidence: number;
+}
+
+export type CriticVerdict = 'approved' | 'flagged_for_review' | 'rejected';
+
+export interface CriticResult {
+  my_independent_answer: string;
+  solver_answer: string;
+  match: boolean;
+  discrepancy_detail: string;
+  verdict: CriticVerdict;
+  confidence_in_verdict: number;
+}
+
+
+

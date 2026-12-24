@@ -25,15 +25,13 @@ const evalHeroHeight = (shape: HeroShape, x: number, y: number, phase: number): 
   return 0.22 * (x * x + y * y) - 0.72 + ripple;
 };
 
-const detectSoftwareGl = (): boolean => {
+const isSoftwareRenderer = (renderer: THREE.WebGLRenderer): boolean => {
   try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2');
+    const gl = renderer.getContext();
     if (!gl) return true;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const gpu = String(gl.getParameter(param) ?? '');
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
     return true;
@@ -43,34 +41,43 @@ const detectSoftwareGl = (): boolean => {
 export default function HeroScene3D() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const modeRef = useRef<HeroShape>('wave');
+  const applyModeRef = useRef<(() => void) | null>(null);
   const [mode, setMode] = useState<HeroShape>('wave');
   const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
     modeRef.current = mode;
+    applyModeRef.current?.();
   }, [mode]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const isSoftwareGl = detectSoftwareGl();
     const isSmallScreen = window.innerWidth < 768;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const segments = isSoftwareGl || isSmallScreen ? 32 : 48;
-    const range = 2.45;
+    const range = 2.2;
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: !isSmallScreen,
         alpha: true,
-        powerPreference: 'high-performance',
       });
     } catch {
-      setFallback(true);
-      return;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          alpha: true,
+        });
+      } catch {
+        setFallback(true);
+        return;
+      }
     }
+
+    const isSoftwareGl = isSoftwareRenderer(renderer);
+    const segments = isSoftwareGl || isSmallScreen ? 32 : 48;
 
     const width = Math.max(container.clientWidth, 260);
     const height = Math.max(container.clientHeight, 220);
@@ -82,25 +89,33 @@ export default function HeroScene3D() {
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
+    renderer.domElement.style.touchAction = 'none';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Subtle studio gradient environment map for ceramic sheen
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmrem.dispose();
+    // Subtle studio gradient environment map for ceramic sheen (optional if driver fails)
+    let envTex: THREE.Texture | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+      scene.environment = envTex;
+      disposeObject3D(roomEnv);
+      pmrem.dispose();
+    } catch {
+      envTex = null;
+    }
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 60);
-    camera.position.set(5.4, 3.85, 5.4);
+    camera.position.set(6.9, 4.9, 6.9);
 
     // 3-point academic studio lighting
-    scene.add(new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.35);
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0xcbd5e1, 1.0));
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.4);
     keyLight.position.set(5, 8, 5);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.7);
     rimLight.position.set(-5, 3, -5);
     scene.add(rimLight);
 
@@ -108,7 +123,7 @@ export default function HeroScene3D() {
     scene.add(pivot);
 
     // Subtle radial-faded floor drafting grid
-    const gridGeo = new THREE.PlaneGeometry(8.8, 8.8, 1, 1);
+    const gridGeo = new THREE.PlaneGeometry(7.8, 7.8, 1, 1);
     const gridMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -129,7 +144,8 @@ export default function HeroScene3D() {
         varying vec2 vUv;
         void main() {
           vec2 p = (vUv - 0.5) * 10.0;
-          vec2 grid = abs(fract(p - 0.5) - 0.5) / max(fwidth(p), vec2(0.001));
+          vec2 fw = max(fwidth(p), vec2(0.001));
+          vec2 grid = abs(fract(p - 0.5) - 0.5) / fw;
           float line = 1.0 - min(min(grid.x, grid.y), 1.0);
           float dist = length(vUv - 0.5) * 2.0;
           float fade = smoothstep(1.0, 0.18, dist);
@@ -171,7 +187,6 @@ export default function HeroScene3D() {
       const targetShape = modeRef.current;
       let minZ = Infinity;
       let maxZ = -Infinity;
-      const targetZ = new Float32Array(verts);
 
       let ptr = 0;
       for (let i = 0; i <= segments; i++) {
@@ -179,7 +194,6 @@ export default function HeroScene3D() {
         for (let j = 0; j <= segments; j++) {
           const y = -range + (j / segments) * (2 * range);
           const tz = evalHeroHeight(targetShape, x, y, phase);
-          targetZ[ptr] = tz;
           const z = blend >= 1 ? tz : currentZ[ptr] + (tz - currentZ[ptr]) * blend;
           currentZ[ptr] = z;
           if (z < minZ) minZ = z;
@@ -240,8 +254,8 @@ export default function HeroScene3D() {
     wireMesh.position.y = 0.012;
     pivot.add(wireMesh);
 
-    // Delicate brushed-brass accent orbital ring
-    const ringGeo = new THREE.TorusGeometry(3.25, 0.012, 12, 96);
+    // Delicate brushed-brass accent orbital ring (fits cleanly inside viewport)
+    const ringGeo = new THREE.TorusGeometry(2.85, 0.012, 12, 96);
     const ring = new THREE.Mesh(
       ringGeo,
       new THREE.MeshStandardMaterial({
@@ -254,14 +268,14 @@ export default function HeroScene3D() {
     );
     ring.rotation.x = Math.PI / 2 - 0.18;
     ring.rotation.y = 0.22;
-    ring.position.y = -0.15;
+    ring.position.y = -0.1;
     pivot.add(ring);
 
-    // Crisp orthonormal triad accent arrows hovering subtly at the origin corner
-    const origin = new THREE.Vector3(0, 0.25, 0);
-    pivot.add(makeVectorArrow(origin, new THREE.Vector3(1.1, 0.25, 0), '#059669', 0.024, 0.15, 0.065));
-    pivot.add(makeVectorArrow(origin, new THREE.Vector3(0, 1.45, 0), '#1D4ED8', 0.024, 0.15, 0.065));
-    pivot.add(makeVectorArrow(origin, new THREE.Vector3(0, 0.25, 1.1), '#DC2626', 0.024, 0.15, 0.065));
+    // Crisp orthonormal triad accent arrows hovering at the front corner (never clipped inside surfaces)
+    const origin = new THREE.Vector3(-2.3, -1.42, 2.3);
+    pivot.add(makeVectorArrow(origin, new THREE.Vector3(-1.35, -1.42, 2.3), '#059669', 0.022, 0.14, 0.06));
+    pivot.add(makeVectorArrow(origin, new THREE.Vector3(-2.3, -0.45, 2.3), '#1D4ED8', 0.022, 0.14, 0.06));
+    pivot.add(makeVectorArrow(origin, new THREE.Vector3(-2.3, -1.42, 1.35), '#DC2626', 0.022, 0.14, 0.06));
 
     // Ambient mathematical lattice particles (very light count)
     const pCount = isSoftwareGl || isSmallScreen ? 40 : 88;
@@ -289,6 +303,7 @@ export default function HeroScene3D() {
 
     // OrbitControls: allow drag-to-spin, disable zoom so page scrolling feels natural
     const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, -0.1, 0);
     controls.enableZoom = false;
     controls.enablePan = false;
     controls.enableDamping = !isSoftwareGl;
@@ -297,11 +312,23 @@ export default function HeroScene3D() {
     controls.maxPolarAngle = Math.PI * 0.48;
     controls.update();
 
-    // Pointer parallax target
+    let isDragging = false;
+    const onControlStart = () => {
+      isDragging = true;
+    };
+    const onControlEnd = () => {
+      isDragging = false;
+    };
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
+
+    // Pointer parallax target (only active when not dragging OrbitControls)
     let ptrX = 0;
     let ptrY = 0;
     const onPointerMove = (e: PointerEvent) => {
+      if (isDragging) return;
       const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
       ptrX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       ptrY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     };
@@ -312,45 +339,36 @@ export default function HeroScene3D() {
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('pointerleave', onPointerLeave);
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      setFallback(true);
-    };
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-
-    const ro = new ResizeObserver(() => {
-      const w = Math.max(container.clientWidth, 160);
-      const h = Math.max(container.clientHeight, 160);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      renderer.render(scene, camera);
-    });
-    ro.observe(container);
-
-    // Pause animation automatically when scrolled out of view
+    let disposed = false;
     let isVisible = true;
-    const io = new IntersectionObserver(
-      (entries) => {
-        isVisible = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(container);
-
     let raf = 0;
+    let staticRaf = 0;
     let last = performance.now();
     let elapsed = 0;
-    let disposed = false;
+    const staticMode = reducedMotion || isSoftwareGl;
+    const activeRenderer = renderer;
 
-    const renderStatic = () => {
-      updateSurface(0, 1);
-      renderer.render(scene, camera);
+    const scheduleStaticRender = () => {
+      if (disposed || staticRaf) return;
+      staticRaf = requestAnimationFrame(() => {
+        staticRaf = 0;
+        if (disposed) return;
+        controls.update();
+        activeRenderer.render(scene, camera);
+      });
     };
 
-    if (reducedMotion || isSoftwareGl) {
-      renderStatic();
+    if (staticMode) {
+      controls.addEventListener('change', scheduleStaticRender);
+      applyModeRef.current = () => {
+        if (disposed) return;
+        updateSurface(0, 1);
+        scheduleStaticRender();
+      };
+      updateSurface(0, 1);
+      activeRenderer.render(scene, camera);
     } else {
+      applyModeRef.current = null;
       const tick = (now: number) => {
         if (disposed) return;
         const dt = Math.min(0.05, (now - last) / 1000);
@@ -359,14 +377,16 @@ export default function HeroScene3D() {
         if (isVisible) {
           elapsed += dt;
           updateSurface(elapsed * 1.15, Math.min(1, dt * 6));
-          // Gentle autonomous breathing rotation + pointer parallax
-          pivot.rotation.y += dt * 0.14;
-          pivot.rotation.x += ((ptrY * 0.12 - pivot.rotation.x) * Math.min(1, dt * 4));
-          pivot.rotation.z += ((-ptrX * 0.1 - pivot.rotation.z) * Math.min(1, dt * 4));
+          if (!isDragging) {
+            // Gentle autonomous breathing rotation + pointer parallax
+            pivot.rotation.y += dt * 0.14;
+            pivot.rotation.x += (ptrY * 0.1 - pivot.rotation.x) * Math.min(1, dt * 4);
+            pivot.rotation.z += (-ptrX * 0.08 - pivot.rotation.z) * Math.min(1, dt * 4);
+          }
           ring.rotation.z = elapsed * 0.18;
           particles.rotation.y = -elapsed * 0.05;
           controls.update();
-          renderer.render(scene, camera);
+          activeRenderer.render(scene, camera);
         }
 
         raf = requestAnimationFrame(tick);
@@ -374,20 +394,61 @@ export default function HeroScene3D() {
       raf = requestAnimationFrame(tick);
     }
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setFallback(true);
+    };
+    const onContextRestored = () => {
+      setFallback(false);
+      updateSurface(staticMode ? 0 : elapsed * 1.15, 1);
+      activeRenderer.render(scene, camera);
+    };
+    activeRenderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    activeRenderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+    const ro = new ResizeObserver(() => {
+      if (disposed) return;
+      const w = Math.max(container.clientWidth, 160);
+      const h = Math.max(container.clientHeight, 160);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      activeRenderer.setSize(w, h);
+      if (staticMode) scheduleStaticRender();
+      else activeRenderer.render(scene, camera);
+    });
+    ro.observe(container);
+
+    // Pause animation automatically when scrolled out of view
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(container);
+
     return () => {
       disposed = true;
+      applyModeRef.current = null;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(staticRaf);
       ro.disconnect();
       io.disconnect();
       container.removeEventListener('pointermove', onPointerMove);
       container.removeEventListener('pointerleave', onPointerLeave);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
+      if (staticMode) {
+        controls.removeEventListener('change', scheduleStaticRender);
+      }
+      activeRenderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      activeRenderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       disposeObject3D(scene);
-      envTex.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
+      envTex?.dispose();
+      activeRenderer.dispose();
+      if (activeRenderer.domElement.parentNode === container) {
+        container.removeChild(activeRenderer.domElement);
       }
     };
   }, []);
@@ -398,7 +459,7 @@ export default function HeroScene3D() {
         src="/src/assets/images/hero_math_3d_studio_1797752533227.jpg"
         alt="Minh họa đẳng cự 3D mặt yên ngựa, lưới tọa độ và các vectơ không gian"
         referrerPolicy="no-referrer"
-        className="h-full w-full object-cover"
+        className="absolute inset-0 h-full w-full object-cover"
       />
     );
   }
@@ -406,7 +467,7 @@ export default function HeroScene3D() {
   const activeInfo = HERO_MODES.find((m) => m.id === mode) ?? HERO_MODES[0];
 
   return (
-    <div className="relative h-full w-full select-none bg-gradient-to-br from-[#F1F5F9] via-[#E8EEF6] to-[#E2EBF5]">
+    <div className="absolute inset-0 h-full w-full select-none bg-gradient-to-br from-[#F1F5F9] via-[#E8EEF6] to-[#E2EBF5]">
       <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
 
       {/* Quiet formula caption top-left */}
@@ -415,12 +476,12 @@ export default function HeroScene3D() {
       </div>
 
       {/* Subtle hint top-right */}
-      <div className="pointer-events-none absolute top-3.5 right-3.5 z-10 hidden sm:block rounded-md border border-slate-200/80 bg-white/88 px-2.5 py-1 text-[10px] font-medium text-slate-500">
+      <div className="pointer-events-none absolute top-3.5 right-3.5 z-10 hidden rounded-md border border-slate-200/80 bg-white/90 px-2.5 py-1 text-[10px] font-medium text-slate-500 sm:block">
         Kéo để xoay 3D
       </div>
 
       {/* Clean surface mode switcher bottom-center */}
-      <div className="absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200/90 bg-white/94 p-1 shadow-xs">
+      <div className="absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-200/90 bg-white/92 p-1 shadow-xs">
         {HERO_MODES.map((item) => {
           const active = item.id === mode;
           return (
@@ -428,7 +489,7 @@ export default function HeroScene3D() {
               key={item.id}
               type="button"
               onClick={() => setMode(item.id)}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[32px] rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[#0F172A] text-white'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
