@@ -14,7 +14,6 @@ import {
   Copy,
   Grid,
   HelpCircle,
-  Loader2,
   Maximize2,
   Pause,
   Play,
@@ -546,7 +545,7 @@ export function CustomLabWorkspace({
             title={lab.verification?.discrepancy_detail || undefined}
             className={`hidden shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold md:inline-flex ${
               lab.source === 'ai-verified'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                ? 'border-teal-200 bg-teal-50 text-teal-800'
                 : lab.source === 'ai-flagged'
                   ? 'border-amber-200 bg-amber-50 text-amber-800'
                   : lab.source === 'template'
@@ -579,7 +578,7 @@ export function CustomLabWorkspace({
             onClick={() => onToggleSave(lab)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
               isSaved
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
           >
@@ -788,7 +787,7 @@ export function CustomLabWorkspace({
                         key={`${m.label}-${idx}`}
                         className={`rounded-xl border p-3 ${
                           m.tone === 'positive'
-                            ? 'border-emerald-200 bg-emerald-50/50'
+                            ? 'border-teal-200 bg-teal-50/50'
                             : m.tone === 'warning'
                               ? 'border-amber-200 bg-amber-50/50'
                               : m.tone === 'accent'
@@ -943,7 +942,7 @@ export function CustomLabWorkspace({
                             onClick={() =>
                               setExpandedAnswers((prev) => ({ ...prev, [idx]: !prev[idx] }))
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
                           >
                             {showAns ? (
                               <ChevronUp className="h-3 w-3" />
@@ -960,8 +959,8 @@ export function CustomLabWorkspace({
                           </p>
                         )}
                         {showAns && (
-                          <div className="mt-2.5 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 text-slate-900">
-                            <p className="mb-1 text-[11px] font-semibold text-emerald-800">
+                          <div className="mt-2.5 rounded-lg border border-teal-200/80 bg-teal-50/50 px-3 py-2 text-slate-900">
+                            <p className="mb-1 text-[11px] font-semibold text-teal-800">
                               Đáp án
                             </p>
                             <MathFormula latex={ex.answerLatex} display />
@@ -1015,9 +1014,13 @@ export function CustomLabWorkspace({
             </div>
 
             {shareLoading ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-slate-600">
-                <Loader2 className="h-6 w-6 animate-spin text-blue-700" />
-                <span>Đang tạo liên kết ngắn &amp; mã QR…</span>
+              <div className="mt-4 animate-pulse space-y-4" role="status" aria-label="Đang tạo liên kết ngắn và mã QR">
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="h-44 w-44 rounded-xl bg-slate-200/80" />
+                  <div className="h-3 w-36 rounded bg-slate-200/70" />
+                </div>
+                <div className="h-10 w-full rounded-xl bg-slate-200/70" />
+                <p className="text-center text-[11px] text-slate-500">Đang tạo liên kết ngắn &amp; mã QR…</p>
               </div>
             ) : shareError ? (
               <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
@@ -1071,7 +1074,7 @@ export function CustomLabWorkspace({
                   >
                     {copied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-teal-400" />
                         <span>Đã copy</span>
                       </>
                     ) : (

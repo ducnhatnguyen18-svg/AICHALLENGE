@@ -179,7 +179,7 @@ export const CHALLENGES_BY_MODULE: Partial<Record<ModuleId, ManipulativeChalleng
           detail: passed
             ? 'Chính xác! Hai véc tơ đã tạo góc vuông 90° trong không gian.'
             : nu <= 0.3 || nv <= 0.3
-              ? 'Hãy giữ độ dài cả hai véc tơ lớn hơn 0.3 nhé.'
+              ? 'Hãy giữ độ dài cả hai véc tơ lớn hơn 0.3.'
               : 'Tiếp tục chỉnh tọa độ để tích vô hướng uᵀv tiến về 0.',
         };
       },

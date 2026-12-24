@@ -230,7 +230,7 @@ export function LivePollModal({
                   onClick={() => void handleCopyPollLink()}
                   className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3.5 w-3.5 text-teal-600" /> : <Copy className="h-3.5 w-3.5" />}
                   <span className="break-words">{copied ? 'Đã chép link bình chọn!' : `Sao chép link (#${poll.id})`}</span>
                 </button>
                 {isDevLink && (
@@ -270,7 +270,7 @@ export function LivePollModal({
                       key={opt.id}
                       className={`relative overflow-hidden rounded-xl border px-4 py-3 transition-colors ${
                         isCorrect
-                          ? 'border-emerald-400 bg-emerald-50/40'
+                          ? 'border-teal-400 bg-teal-50/40'
                           : isWrongPopular
                             ? 'border-amber-300 bg-amber-50/30'
                             : 'border-slate-200 bg-white'
@@ -282,7 +282,7 @@ export function LivePollModal({
                         transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                         className={`absolute inset-y-0 left-0 ${
                           isCorrect
-                            ? 'bg-emerald-200/70'
+                            ? 'bg-teal-200/70'
                             : isWrongPopular
                               ? 'bg-amber-200/60'
                               : 'bg-blue-100/70'
@@ -293,7 +293,7 @@ export function LivePollModal({
                           <span
                             className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold uppercase ${
                               isCorrect
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-teal-600 text-white'
                                 : 'bg-slate-900 text-white'
                             }`}
                           >
@@ -303,7 +303,7 @@ export function LivePollModal({
                             {opt.label}
                           </span>
                           {isCorrect && (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
                           )}
                         </div>
                         <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-slate-900 sm:text-sm">
@@ -316,6 +316,22 @@ export function LivePollModal({
                     </div>
                   );
                 })}
+
+                {poll.totalVotes === 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-600">
+                    <span>
+                      Chưa có sinh viên nào gửi câu trả lời. Chiếu mã QR để cả lớp quét tham gia trực tiếp.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoomed(true)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-slate-100"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                      <span>Phóng to QR</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {poll.revealAnswer && (
@@ -339,7 +355,13 @@ export function LivePollModal({
                           </span>
                         </span>
                       </div>
-                      {diagnosis && (
+                      {diagnosing && !diagnosis ? (
+                        <div className="mt-2 animate-pulse space-y-1.5" aria-hidden="true">
+                          <div className="h-3 w-5/6 rounded bg-blue-200/60" />
+                          <div className="h-3 w-full rounded bg-blue-100/80" />
+                          <div className="h-2.5 w-2/3 rounded bg-blue-100/70" />
+                        </div>
+                      ) : diagnosis ? (
                         <div className="mt-1.5 space-y-1">
                           <p className="font-medium text-slate-900">{diagnosis.summary}</p>
                           <p className="text-slate-700">{diagnosis.likelyMisconception}</p>
@@ -349,7 +371,7 @@ export function LivePollModal({
                             </p>
                           )}
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   )}
 
@@ -357,7 +379,7 @@ export function LivePollModal({
                     <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed">
                       {poll.explanation && (
                         <p className="text-slate-800">
-                          <strong className="text-emerald-700">Đáp án đúng:</strong> {poll.explanation}
+                          <strong className="text-teal-700">Đáp án đúng:</strong> {poll.explanation}
                         </p>
                       )}
                       {poll.commonTrap && (

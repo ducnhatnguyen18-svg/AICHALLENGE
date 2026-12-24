@@ -1073,8 +1073,7 @@ export function buildGhostOverlay(
       default:
         return null;
     }
-  } catch (err) {
-    console.warn('[buildGhostOverlay] Failed to build overlay:', err);
+  } catch {
     return null;
   }
 }

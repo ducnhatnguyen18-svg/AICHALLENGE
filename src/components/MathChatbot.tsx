@@ -348,7 +348,7 @@ export function MathChatbot({
 
       const text =
         trimmed ||
-        'Hãy đọc đề bài trong ảnh, dựng mô hình 3D phù hợp và gợi ý cho mình theo hướng Socratic từng bước nhé.';
+        'Hãy đọc đề bài trong ảnh, dựng mô hình 3D phù hợp và hướng dẫn theo phương pháp Socratic từng bước.';
 
       setError(null);
       setLastFailedPayload(null);
@@ -435,7 +435,7 @@ export function MathChatbot({
         if (isAbort && abortReasonRef.current === 'user') {
           setError('Đã hủy yêu cầu đang xử lý.');
         } else if (isAbort && abortReasonRef.current === 'timeout') {
-          setError('Trợ lý phản hồi quá lâu (>25 giây). Bạn thử gửi lại câu hỏi ngắn hơn nhé.');
+          setError('Trợ lý phản hồi quá lâu (>25 giây). Vui lòng thử gửi lại câu hỏi ngắn gọn hơn.');
           setLastFailedPayload({ text, image: imageToSend });
         } else {
           setError('Mất kết nối mạng tới máy chủ. Vui lòng kiểm tra và thử lại.');
@@ -479,14 +479,14 @@ export function MathChatbot({
 
   const starterPrompts = context
     ? [
-        'Cho mình xem khi định thức |A| = 0 thì không gian bị ép phẳng thế nào',
-        `Giải thích trực quan ${context.moduleTitle} và chỉnh góc nhìn dễ quan sát`,
-        'Vẽ giúp mình mặt yên ngựa z = x^2 - y^2 trên mô hình 3D',
+        'Minh họa trực quan khi định thức |A| = 0 không gian bị ép phẳng như thế nào',
+        `Giải thích trực quan ${context.moduleTitle} và chỉnh góc nhìn phù hợp`,
+        'Vẽ mặt yên ngựa z = x^2 - y^2 trên mô hình 3D',
       ]
     : [
-        'Cho mình xem khi định thức |A| = 0 thì không gian bị ép phẳng thế nào',
-        'Vẽ giúp mình mặt yên ngựa z = x^2 - y^2 trên mô hình 3D',
-        'Làm sao hiểu nhanh tích phân Riemann bằng mô phỏng 3D?',
+        'Minh họa trực quan khi định thức |A| = 0 không gian bị ép phẳng như thế nào',
+        'Vẽ mặt yên ngựa z = x^2 - y^2 trên mô hình 3D',
+        'Giải thích ý nghĩa hình học của tích phân Riemann bằng mô phỏng 3D',
       ];
 
   return (
@@ -616,12 +616,12 @@ export function MathChatbot({
                   <div className="flex h-full flex-col justify-center py-4">
                     <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
                       <p className="font-display text-sm font-semibold text-slate-900">
-                        Chào bạn! Cần mô phỏng phần nào hôm nay?
+                        Trợ lý toán học 3D sẵn sàng hỗ trợ
                       </p>
                       <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                        Trợ lý có thể <strong className="font-medium text-slate-800">tự điều khiển khung 3D</strong>,
-                        đổi tham số/công thức hoặc <strong className="font-medium text-slate-800">đọc ảnh đề bài</strong> trên vở
-                        để vẽ hình và gợi ý từng bước.
+                        Trợ lý có thể <strong className="font-medium text-slate-800">điều khiển trực tiếp khung 3D</strong>,
+                        điều chỉnh tham số/công thức hoặc <strong className="font-medium text-slate-800">đọc ảnh đề bài</strong>
+                        để dựng hình và gợi mở từng bước.
                       </p>
                     </div>
 
@@ -703,21 +703,26 @@ export function MathChatbot({
                 )}
 
                 {isLoading && (
-                  <div className="flex justify-start">
-                    <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                      <span className="flex gap-1">
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.2s]" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.1s]" />
-                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
-                      </span>
-                      <span>Đang phân tích & điều khiển 3D...</span>
-                      <button
-                        type="button"
-                        onClick={handleCancelRequest}
-                        className="ml-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                      >
-                        Hủy
-                      </button>
+                  <div className="flex justify-start" role="status" aria-live="polite" aria-label="Đang phân tích và tạo phản hồi">
+                    <div className="w-[88%] space-y-2.5 rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3.5 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-slate-500">
+                          Đang phân tích &amp; điều khiển mô hình 3D…
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCancelRequest}
+                          className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          Hủy
+                        </button>
+                      </div>
+                      <div className="animate-pulse space-y-2">
+                        <div className="h-3 w-11/12 rounded bg-slate-200/80" />
+                        <div className="h-3 w-4/5 rounded bg-slate-200/70" />
+                        <div className="h-8 w-full rounded-lg bg-slate-100" />
+                        <div className="h-3 w-2/3 rounded bg-slate-200/60" />
+                      </div>
                     </div>
                   </div>
                 )}

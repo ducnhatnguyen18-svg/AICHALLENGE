@@ -929,7 +929,7 @@ export function LabWorkspace({
                           </span>
                           {done && (
                             <CheckCircle2
-                              className="animate-check-pop relative h-3.5 w-3.5 shrink-0 text-emerald-600"
+                              className="animate-check-pop relative h-3.5 w-3.5 shrink-0 text-teal-600"
                               aria-label="Đã hoàn thành"
                             />
                           )}
@@ -1031,7 +1031,7 @@ export function LabWorkspace({
               onClick={() => setAnnotateOn((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 annotateOn
-                  ? 'bg-red-600 text-white'
+                  ? 'bg-rose-600 text-white'
                   : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -1191,7 +1191,7 @@ export function LabWorkspace({
                 type="button"
                 onClick={() => onToggleCompleted(mod.id)}
                 className={`inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  isCompleted ? 'text-emerald-700' : 'text-slate-500 hover:text-slate-900'
+                  isCompleted ? 'text-teal-700' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1298,20 +1298,20 @@ export function LabWorkspace({
                 <div
                   className={`rounded-lg border p-3.5 transition-colors ${
                     activeChallengeStatus.passed
-                      ? 'border-emerald-300 bg-emerald-50/90'
+                      ? 'border-teal-300 bg-teal-50/90'
                       : 'border-sky-200 bg-sky-50/75'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       {activeChallengeStatus.passed ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
                       ) : (
                         <Target className="h-4 w-4 shrink-0 text-sky-700" />
                       )}
                       <p
                         className={`text-xs font-semibold ${
-                          activeChallengeStatus.passed ? 'text-emerald-900' : 'text-sky-950'
+                          activeChallengeStatus.passed ? 'text-teal-900' : 'text-sky-950'
                         }`}
                       >
                         {activeChallenge.title}
@@ -1338,7 +1338,7 @@ export function LabWorkspace({
                     </span>
                     <span
                       className={`font-mono font-medium ${
-                        activeChallengeStatus.passed ? 'text-emerald-700' : 'text-slate-500'
+                        activeChallengeStatus.passed ? 'text-teal-700' : 'text-slate-500'
                       }`}
                     >
                       Mục tiêu: {activeChallengeStatus.targetLabel}
@@ -1347,7 +1347,7 @@ export function LabWorkspace({
 
                   <p
                     className={`mt-2 text-[11px] font-medium leading-snug ${
-                      activeChallengeStatus.passed ? 'text-emerald-800' : 'text-slate-600'
+                      activeChallengeStatus.passed ? 'text-teal-800' : 'text-slate-600'
                     }`}
                   >
                     {activeChallengeStatus.detail}
@@ -1393,7 +1393,7 @@ export function LabWorkspace({
                     <p
                       className={`mt-1 font-mono text-xs font-semibold tabular-nums truncate ${
                         m.tone === 'positive'
-                          ? 'text-emerald-700'
+                          ? 'text-teal-700'
                           : m.tone === 'warning'
                             ? 'text-rose-700'
                             : m.tone === 'accent'
@@ -1422,7 +1422,7 @@ export function LabWorkspace({
                       </span>
                     </label>
                     {customFormula && (
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700">
                         Đang vẽ
                       </span>
                     )}
@@ -1780,7 +1780,7 @@ export function LabWorkspace({
                         key={ch.id}
                         className={`rounded-lg border p-3.5 transition-colors ${
                           solved
-                            ? 'border-emerald-200 bg-emerald-50/55'
+                            ? 'border-teal-200 bg-teal-50/55'
                             : isActive
                               ? 'border-sky-300 bg-sky-50/45'
                               : 'border-slate-200 bg-white'
@@ -1791,7 +1791,7 @@ export function LabWorkspace({
                             {ch.title}
                           </h3>
                           {solved ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
                               <CheckCircle2 className="h-3 w-3" />
                               Đạt
                             </span>
@@ -1815,7 +1815,7 @@ export function LabWorkspace({
                           onClick={() => startChallenge(ch)}
                           className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
                             solved
-                              ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                              ? 'border border-teal-300 bg-white text-teal-800 hover:bg-teal-50'
                               : 'bg-[#0F172A] text-white hover:bg-slate-800'
                           }`}
                         >
@@ -1848,7 +1848,7 @@ export function LabWorkspace({
                         'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50';
                       if (selectedOpt) {
                         if (isCorrect) {
-                          classes = 'border-emerald-300 bg-emerald-50 text-emerald-900 font-medium';
+                          classes = 'border-teal-300 bg-teal-50 text-teal-900 font-medium';
                         } else if (chosen) {
                           classes = 'border-rose-300 bg-rose-50 text-rose-900';
                         }
@@ -1865,7 +1865,7 @@ export function LabWorkspace({
                             {opt.label}
                           </span>
                           {selectedOpt && isCorrect && (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600" />
                           )}
                           {selectedOpt && chosen && !isCorrect && (
                             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -1882,7 +1882,7 @@ export function LabWorkspace({
                       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                       className={`rounded-lg border p-3.5 text-xs leading-relaxed ${
                         selectedOpt === mod.quiz.correctId
-                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                          ? 'border-teal-200 bg-teal-50/70 text-teal-950'
                           : 'border-rose-200 bg-rose-50/70 text-rose-950'
                       }`}
                     >
@@ -1970,7 +1970,7 @@ export function LabWorkspace({
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <span className="text-xs font-medium text-emerald-700">Đã hết chương trình</span>
+            <span className="text-xs font-medium text-teal-700">Đã hết chương trình</span>
           )}
         </div>
       </aside>

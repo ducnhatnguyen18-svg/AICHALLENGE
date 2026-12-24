@@ -634,7 +634,7 @@ export function SettingsModal({
                         <div
                           className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
                             profileMsg.kind === 'ok'
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              ? 'border-teal-200 bg-teal-50 text-teal-800'
                               : 'border-rose-200 bg-rose-50 text-rose-800'
                           }`}
                         >

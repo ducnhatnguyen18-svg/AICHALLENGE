@@ -771,7 +771,7 @@ export function OmniboxModal({
                           disabled={loading || extracting}
                           onClick={() => setDoubleVerify((v) => !v)}
                           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-                            doubleVerify ? 'bg-emerald-600' : 'bg-slate-300'
+                            doubleVerify ? 'bg-teal-600' : 'bg-slate-300'
                           }`}
                         >
                           <span
@@ -781,9 +781,9 @@ export function OmniboxModal({
                           />
                         </button>
                         <ShieldCheck
-                          className={`h-3.5 w-3.5 shrink-0 ${doubleVerify ? 'text-emerald-600' : 'text-slate-400'}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${doubleVerify ? 'text-teal-600' : 'text-slate-400'}`}
                         />
-                        <span className={doubleVerify ? 'font-medium text-emerald-900' : 'text-slate-600'}>
+                        <span className={doubleVerify ? 'font-medium text-teal-900' : 'text-slate-600'}>
                           Xác thực kép bằng AI (chậm hơn ~10s, chính xác hơn)
                         </span>
                       </label>
@@ -791,22 +791,42 @@ export function OmniboxModal({
                   </div>
 
                   {extracting && (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900">
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-700" />
-                      <span>
-                        Đang trích xuất đề bài thuần túy (không giải, không suy diễn) và kiểm tra phần mờ/chữ khó đọc…
-                      </span>
+                    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5" role="status" aria-label="Đang trích xuất đề bài">
+                      <div className="flex items-center gap-2 text-xs font-medium text-blue-900">
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-700" />
+                        <span>
+                          Đang trích xuất đề bài thuần túy (không giải, không suy diễn) và kiểm tra phần mờ/chữ khó đọc…
+                        </span>
+                      </div>
+                      <div className="animate-pulse space-y-2">
+                        <div className="flex gap-2">
+                          <div className="h-4 w-24 rounded bg-blue-200/60" />
+                          <div className="h-4 w-16 rounded bg-blue-100/80" />
+                        </div>
+                        <div className="h-14 w-full rounded-lg bg-white/80" />
+                        <div className="h-3 w-2/3 rounded bg-blue-200/50" />
+                      </div>
                     </div>
                   )}
 
                   {loading && (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900">
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-700" />
-                      <span>
-                        {doubleVerify
-                          ? 'Đang chạy kiểm chứng 3 bước: Extractor (đọc đề) → Solver (giải & dựng 3D) → Critic (tự giải độc lập & đối chiếu)…'
-                          : 'Đang đọc đề toán, thiết kế thanh trượt tham số, dựng hình 3D và lời giải KaTeX từng bước…'}
-                      </span>
+                    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5" role="status" aria-label="Đang dựng phòng Lab 3D">
+                      <div className="flex items-center gap-2 text-xs font-medium text-blue-900">
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-700" />
+                        <span>
+                          {doubleVerify
+                            ? 'Đang chạy kiểm chứng 3 bước: Extractor (đọc đề) → Solver (giải & dựng 3D) → Critic (tự giải độc lập & đối chiếu)…'
+                            : 'Đang đọc đề toán, thiết kế thanh trượt tham số, dựng hình 3D và lời giải KaTeX từng bước…'}
+                        </span>
+                      </div>
+                      <div className="animate-pulse space-y-2">
+                        <div className="h-4 w-1/2 rounded bg-blue-200/60" />
+                        <div className="h-24 w-full rounded-lg bg-white/80" />
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="h-7 rounded bg-blue-100/80" />
+                          <div className="h-7 rounded bg-blue-100/80" />
+                        </div>
+                      </div>
                     </div>
                   )}
 
@@ -853,7 +873,7 @@ export function OmniboxModal({
                           ? 'border-rose-200 bg-rose-50/50'
                           : extraction.ambiguous_parts.length > 0
                             ? 'border-amber-200 bg-amber-50/50'
-                            : 'border-emerald-200 bg-emerald-50/40'
+                            : 'border-teal-200 bg-teal-50/40'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -869,7 +889,7 @@ export function OmniboxModal({
                           <span
                             className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                               extraction.confidence >= 0.8
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-teal-100 text-teal-800'
                                 : extraction.confidence >= 0.6
                                   ? 'bg-amber-100 text-amber-800'
                                   : 'bg-rose-100 text-rose-800'
@@ -1009,11 +1029,18 @@ export function OmniboxModal({
                   )}
 
                   {solving && (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900">
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-700" />
-                      <span>
-                        Solver đang giải từng bước tường minh từ JSON Extractor và ánh xạ tham số cảnh 3D…
-                      </span>
+                    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5" role="status" aria-label="Đang giải bài toán từng bước">
+                      <div className="flex items-center gap-2 text-xs font-medium text-blue-900">
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-700" />
+                        <span>
+                          Solver đang giải từng bước tường minh từ dữ liệu trích xuất và ánh xạ tham số cảnh 3D…
+                        </span>
+                      </div>
+                      <div className="animate-pulse space-y-2">
+                        <div className="h-12 w-full rounded-lg bg-white/80" />
+                        <div className="h-12 w-full rounded-lg bg-white/80" />
+                        <div className="h-9 w-2/3 rounded-lg bg-blue-100/80" />
+                      </div>
                     </div>
                   )}
 
@@ -1043,7 +1070,7 @@ export function OmniboxModal({
                           <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700">
                             {solution.scene_3d_params.scene_type}
                           </span>
-                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-emerald-800">
+                          <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-teal-800">
                             Tự tin: {Math.round(solution.self_reported_confidence * 100)}%
                           </span>
                         </div>
@@ -1078,9 +1105,9 @@ export function OmniboxModal({
                         ))}
                       </ol>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50/60 px-3 py-2.5">
                         <div className="min-w-0">
-                          <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-teal-800">
                             Kết quả cuối
                           </p>
                           <div className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -1133,11 +1160,17 @@ export function OmniboxModal({
                       )}
 
                       {critiquing && (
-                        <div className="flex items-center gap-2.5 rounded-lg border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs text-violet-900">
-                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-violet-700" />
-                          <span>
-                            Bước 1: Critic đang tự giải mù chỉ từ đề bài gốc… Sau đó mới mở lời giải Solver để đối chiếu.
-                          </span>
+                        <div className="space-y-2.5 rounded-lg border border-blue-200 bg-blue-50/50 p-3" role="status" aria-label="Đang kiểm chứng độc lập">
+                          <div className="flex items-center gap-2 text-xs font-medium text-blue-900">
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-700" />
+                            <span>
+                              Bước 1: Critic đang tự giải độc lập từ đề bài gốc trước khi đối chiếu với lời giải Solver…
+                            </span>
+                          </div>
+                          <div className="animate-pulse grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div className="h-12 rounded-lg bg-white/80" />
+                            <div className="h-12 rounded-lg bg-white/80" />
+                          </div>
                         </div>
                       )}
 
@@ -1145,7 +1178,7 @@ export function OmniboxModal({
                         <div
                           className={`space-y-2.5 rounded-xl border p-3 ${
                             critic.verdict === 'approved'
-                              ? 'border-emerald-200 bg-emerald-50/55'
+                              ? 'border-teal-200 bg-teal-50/55'
                               : critic.verdict === 'flagged_for_review'
                                 ? 'border-amber-200 bg-amber-50/60'
                                 : 'border-rose-200 bg-rose-50/60'
@@ -1154,7 +1187,7 @@ export function OmniboxModal({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {critic.verdict === 'approved' ? (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-teal-600 px-2 py-0.5 text-[10px] font-semibold text-white">
                                   <ShieldCheck className="h-3 w-3" />
                                   <span>Đã duyệt (approved)</span>
                                 </span>
@@ -1332,8 +1365,8 @@ export function OmniboxModal({
                               >
                                 {copiedLabId === lab.id ? (
                                   <>
-                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                    <span className="text-emerald-700">Đã copy</span>
+                                    <Check className="h-3.5 w-3.5 text-teal-600" />
+                                    <span className="text-teal-700">Đã copy</span>
                                   </>
                                 ) : (
                                   <>

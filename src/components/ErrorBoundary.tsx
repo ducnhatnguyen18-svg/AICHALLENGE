@@ -13,19 +13,16 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
-  errorMessage: string;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = {
     hasError: false,
-    errorMessage: '',
   };
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  static getDerivedStateFromError(): ErrorBoundaryState {
     return {
       hasError: true,
-      errorMessage: error?.message || 'Đã xảy ra lỗi hiển thị không mong muốn.',
     };
   }
 
@@ -35,12 +32,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidUpdate(prevProps: ErrorBoundaryProps): void {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, errorMessage: '' });
+      this.setState({ hasError: false });
     }
   }
 
   private handleReset = (): void => {
-    this.setState({ hasError: false, errorMessage: '' });
+    this.setState({ hasError: false });
     this.props.onReset?.();
   };
 
@@ -52,8 +49,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const title = this.props.title ?? 'Không thể hiển thị mô phỏng này';
     const description =
       this.props.description ??
-      'Đã xảy ra sự cố cục bộ khi dựng giao diện hoặc mô hình 3D. Bạn có thể đặt lại để tiếp tục học bình thường.';
-    const resetLabel = this.props.resetLabel ?? 'Đặt lại mô phỏng';
+      'Đã xảy ra sự cố cục bộ khi dựng giao diện hoặc mô hình 3D. Vui lòng thử lại để tiếp tục học bình thường.';
+    const resetLabel = this.props.resetLabel ?? 'Thử lại';
 
     if (this.props.compact) {
       return (
@@ -85,11 +82,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           </div>
           <h2 className="mt-4 font-display text-base font-semibold text-slate-900">{title}</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p>
-          {this.state.errorMessage && (
-            <p className="mt-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-500 break-words">
-              {this.state.errorMessage}
-            </p>
-          )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"

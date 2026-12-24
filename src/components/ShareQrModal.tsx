@@ -205,7 +205,7 @@ export function ShareQrModal({
                 onClick={() => void handleCopy()}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition-all active:scale-[0.98] ${
                   copied
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-teal-600 text-white'
                     : 'bg-[#0F172A] text-white hover:bg-slate-800'
                 }`}
               >

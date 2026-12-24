@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -57,6 +57,35 @@ export function OverviewPage({
   const doneCount = completedIds.length;
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
+  const ambientFormulas = useMemo(() => {
+    const subjectIds: SubjectId[] = ['linear-algebra', 'calculus-1', 'calculus-2'];
+    const picked: string[] = [];
+    for (const sid of subjectIds) {
+      const pool = getModulesBySubject(sid)
+        .map((m) => m.mainFormulaLatex.split('\\qquad')[0]?.trim())
+        .filter((f): f is string => Boolean(f));
+      if (pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        picked.push(pool[idx]);
+      }
+    }
+    const extraPool = MODULES.map((m) => m.mainFormulaLatex.split('\\qquad')[0]?.trim())
+      .filter((f): f is string => Boolean(f) && !picked.includes(f));
+    while (picked.length < 5 && extraPool.length > 0) {
+      const idx = Math.floor(Math.random() * extraPool.length);
+      picked.push(extraPool.splice(idx, 1)[0]);
+    }
+    return picked;
+  }, []);
+
+  const ambientPositions = [
+    'top-[6%] left-[3%] -rotate-6 text-[1.05rem] sm:text-[1.25rem]',
+    'top-[10%] right-[4%] rotate-3 text-[0.95rem] sm:text-[1.15rem]',
+    'top-[46%] left-[1%] rotate-2 text-[0.9rem] sm:text-[1.05rem]',
+    'bottom-[18%] left-[18%] -rotate-3 text-[1rem] sm:text-[1.2rem]',
+    'bottom-[12%] right-[6%] -rotate-2 text-[1.05rem] sm:text-[1.25rem]',
+  ];
+
   return (
     <div className="relative overflow-x-clip">
       {/* Subtle Ambient Hero Surface */}
@@ -65,6 +94,21 @@ export function OverviewPage({
           aria-hidden="true"
           className="drafting-grid-bg pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,#000_25%,transparent_80%)]"
         />
+
+        {/* Subtle academic LaTeX formula backdrop sourced dynamically from curriculum */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden select-none"
+        >
+          {ambientFormulas.map((latex, idx) => (
+            <div
+              key={`${idx}-${latex.slice(0, 12)}`}
+              className={`absolute hidden text-slate-900 opacity-[0.05] dark:text-slate-100 dark:opacity-[0.065] md:block ${ambientPositions[idx] ?? ''}`}
+            >
+              <MathFormula latex={latex} />
+            </div>
+          ))}
+        </div>
 
         <div className="relative mx-auto w-full max-w-[1200px] px-6 pb-10 pt-10 lg:px-8 lg:pb-12 lg:pt-14">
           {/* Editorial Hero Split */}
@@ -83,11 +127,11 @@ export function OverviewPage({
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.55, delay: 0.06, ease: EASE_OUT_EXPO }}
-                  className="mt-4 font-display text-[clamp(2.15rem,4vw,3.35rem)] font-bold leading-[1.12] tracking-tight text-slate-900"
+                  className="mt-4 font-serif-display text-[clamp(2.25rem,4.1vw,3.5rem)] font-semibold leading-[1.1] tracking-[-0.015em] text-slate-900"
                   style={{ textWrap: 'balance' }}
                 >
                   Hiểu bản chất Đại số &amp; Giải tích qua{' '}
-                  <span className="math-gradient-text">mô phỏng 3D</span>
+                  <span className="math-gradient-text font-semibold">mô phỏng 3D</span>
                 </motion.h1>
                 <motion.p
                   initial={{ opacity: 0, y: 12 }}
@@ -170,7 +214,7 @@ export function OverviewPage({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.28, ease: EASE_OUT_EXPO }}
-            className="mt-8 rounded-2xl border border-slate-200/95 bg-white p-2.5 shadow-sm sm:p-3"
+            className="spotlight-card mt-8 rounded-2xl border border-slate-200/95 bg-white p-2.5 shadow-sm sm:p-3"
           >
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <button
@@ -254,7 +298,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={onStartStudentFlow}
-              className="group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
+              className="spotlight-card group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
             >
               <div className="flex min-w-0 items-start gap-3.5">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-blue-700">
@@ -275,7 +319,7 @@ export function OverviewPage({
             <button
               type="button"
               onClick={onStartInstructorFlow}
-              className="group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
+              className="spotlight-card group flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 text-left transition-all hover:border-slate-300 hover:shadow-sm"
             >
               <div className="flex min-w-0 items-start gap-3.5">
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
@@ -367,7 +411,7 @@ export function OverviewPage({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
-            className="mt-8 rounded-xl border border-amber-200/80 bg-amber-50/45 p-5"
+            className="spotlight-card mt-8 rounded-xl border border-amber-200/80 bg-amber-50/45 p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -515,7 +559,7 @@ export function OverviewPage({
                                   </span>
                                   {isDone ? (
                                     <CheckCircle2
-                                      className="animate-check-pop h-4 w-4 shrink-0 text-emerald-600"
+                                      className="animate-check-pop h-4 w-4 shrink-0 text-teal-600"
                                       aria-label="Đã hoàn thành"
                                     />
                                   ) : (

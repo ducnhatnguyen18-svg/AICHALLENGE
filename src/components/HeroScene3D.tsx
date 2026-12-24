@@ -310,11 +310,18 @@ export default function HeroScene3D() {
     controls.dampingFactor = 0.06;
     controls.minPolarAngle = Math.PI * 0.18;
     controls.maxPolarAngle = Math.PI * 0.48;
+    controls.autoRotate = !reducedMotion && !isSoftwareGl;
+    controls.autoRotateSpeed = 1.0; // ~1 full revolution per 60 seconds at 60fps
     controls.update();
 
     let isDragging = false;
+    let userInteracted = false;
     const onControlStart = () => {
       isDragging = true;
+      if (!userInteracted) {
+        userInteracted = true;
+        controls.autoRotate = false;
+      }
     };
     const onControlEnd = () => {
       isDragging = false;
@@ -377,14 +384,13 @@ export default function HeroScene3D() {
         if (isVisible) {
           elapsed += dt;
           updateSurface(elapsed * 1.15, Math.min(1, dt * 6));
-          if (!isDragging) {
-            // Gentle autonomous breathing rotation + pointer parallax
-            pivot.rotation.y += dt * 0.14;
-            pivot.rotation.x += (ptrY * 0.1 - pivot.rotation.x) * Math.min(1, dt * 4);
-            pivot.rotation.z += (-ptrX * 0.08 - pivot.rotation.z) * Math.min(1, dt * 4);
+          if (!isDragging && !userInteracted) {
+            // Subtle pointer parallax while user hasn't taken manual camera control
+            pivot.rotation.x += (ptrY * 0.06 - pivot.rotation.x) * Math.min(1, dt * 3.2);
+            pivot.rotation.z += (-ptrX * 0.05 - pivot.rotation.z) * Math.min(1, dt * 3.2);
           }
-          ring.rotation.z = elapsed * 0.18;
-          particles.rotation.y = -elapsed * 0.05;
+          ring.rotation.z = elapsed * 0.12;
+          particles.rotation.y = -elapsed * 0.04;
           controls.update();
           activeRenderer.render(scene, camera);
         }

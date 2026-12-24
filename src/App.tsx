@@ -356,7 +356,7 @@ export default function App() {
     setChatOpenSignal({
       id: Date.now(),
       socratic: true,
-      prompt: `Mình đang làm sai ở bài ${m.code} (${m.title}). Hãy hỏi gợi mở từng bước (Socratic) để giúp mình hiểu lại bản chất trên mô hình 3D này nhé.`,
+      prompt: `Tôi đang gặp vướng mắc ở bài ${m.code} (${m.title}). Xin hãy hướng dẫn gợi mở từng bước (Socratic) để tôi hiểu lại bản chất trên mô hình 3D này.`,
     });
   }, []);
 

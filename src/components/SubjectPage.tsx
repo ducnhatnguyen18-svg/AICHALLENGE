@@ -138,7 +138,7 @@ export function SubjectPage({
                         <span className="tabular-nums">{mod.estimatedMinutes} phút học</span>
                       </span>
                       {isDone && (
-                        <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                        <span className="inline-flex items-center gap-1 font-medium text-teal-700">
                           <CheckCircle2 className="animate-check-pop h-3.5 w-3.5" />
                           <span>Đã hoàn thành</span>
                         </span>

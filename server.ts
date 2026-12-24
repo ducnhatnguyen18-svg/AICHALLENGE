@@ -698,7 +698,7 @@ async function startServer() {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(clientIp)) {
       res.status(429).json({
-        error: 'Bạn gửi câu hỏi hơi nhanh. Vui lòng chờ một lát rồi thử lại nhé.',
+        error: 'Bạn gửi yêu cầu quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.',
       });
       return;
     }
@@ -876,13 +876,13 @@ async function startServer() {
           .filter(Boolean);
         reply =
           summaries.length > 0
-            ? `Mình đã cập nhật trực tiếp mô hình 3D: ${summaries.join('; ')}. Bạn hãy xoay góc nhìn để quan sát sự thay đổi nhé!`
-            : 'Mình đã cập nhật trực tiếp mô phỏng 3D theo yêu cầu của bạn. Bạn hãy xoay góc nhìn và quan sát sự thay đổi trên mô hình nhé!';
+            ? `Hệ thống đã cập nhật trực tiếp mô hình 3D: ${summaries.join('; ')}. Vui lòng xoay góc nhìn để quan sát sự thay đổi.`
+            : 'Hệ thống đã cập nhật trực tiếp mô phỏng 3D theo yêu cầu. Vui lòng xoay góc nhìn để quan sát sự thay đổi trên mô hình.';
       }
 
       if (!reply) {
         res.status(502).json({
-          error: 'Trợ lý chưa tạo được phản hồi phù hợp. Bạn thử hỏi lại cụ thể hơn nhé.',
+          error: 'Trợ lý chưa tạo được phản hồi phù hợp. Vui lòng đặt câu hỏi cụ thể hơn.',
         });
         return;
       }
@@ -891,7 +891,7 @@ async function startServer() {
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'TimeoutError') {
         res.status(504).json({
-          error: 'Trợ lý phản hồi quá lâu (quá thời gian chờ). Bạn thử gửi lại câu hỏi ngắn gọn hơn nhé.',
+          error: 'Trợ lý phản hồi quá thời gian chờ. Vui lòng thử gửi lại câu hỏi ngắn gọn hơn.',
         });
         return;
       }
@@ -915,7 +915,7 @@ async function startServer() {
         return;
       }
       res.status(500).json({
-        error: 'Không thể kết nối tới trợ lý lúc này. Bạn thử gửi lại câu hỏi nhé.',
+        error: 'Không thể kết nối tới trợ lý lúc này. Vui lòng thử lại sau giây lát.',
       });
     }
   });
@@ -928,7 +928,7 @@ async function startServer() {
       const clientIp = req.ip || 'unknown';
       if (!checkRateLimit(`pack:${clientIp}`, 12)) {
         res.status(429).json({
-          error: 'Bạn tạo gói bài giảng hơi nhanh. Vui lòng chờ một lát rồi thử lại nhé.',
+          error: 'Bạn tạo gói bài giảng quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.',
         });
         return;
       }
@@ -1175,7 +1175,7 @@ async function startServer() {
           return;
         }
         res.status(500).json({
-          error: 'Không thể tạo gói bài giảng lúc này. Bạn thử lại với đoạn giáo trình ngắn hơn nhé.',
+          error: 'Không thể tạo gói bài giảng lúc này. Vui lòng thử lại với đoạn giáo trình ngắn hơn.',
         });
       }
     },
@@ -1984,7 +1984,7 @@ async function startServer() {
   app.post('/api/custom-lab/extract', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`extract:${clientIp}`, 18)) {
-      res.status(429).json({ error: 'Bạn quét đề bài hơi nhanh. Vui lòng chờ một lát rồi thử lại.' });
+      res.status(429).json({ error: 'Bạn quét đề bài quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.' });
       return;
     }
 
@@ -2180,7 +2180,7 @@ async function startServer() {
   app.post('/api/custom-lab/solve', express.json({ limit: '256kb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`solve:${clientIp}`, 14)) {
-      res.status(429).json({ error: 'Bạn gọi giải toán hơi nhanh. Vui lòng chờ một lát nhé.' });
+      res.status(429).json({ error: 'Bạn gửi yêu cầu giải toán quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.' });
       return;
     }
 
@@ -2438,7 +2438,7 @@ async function startServer() {
   app.post('/api/custom-lab/critic', express.json({ limit: '256kb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`critic:${clientIp}`, 14)) {
-      res.status(429).json({ error: 'Bạn gọi kiểm chứng hơi nhanh. Vui lòng chờ một lát nhé.' });
+      res.status(429).json({ error: 'Bạn gửi yêu cầu kiểm chứng quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.' });
       return;
     }
 
@@ -2649,7 +2649,7 @@ async function startServer() {
   app.post('/api/custom-lab/generate', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`custom-lab:${clientIp}`, 12)) {
-      res.status(429).json({ error: 'Bạn tạo phòng Lab hơi nhanh. Vui lòng chờ một lát nhé.' });
+      res.status(429).json({ error: 'Bạn tạo phòng Lab quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.' });
       return;
     }
 
@@ -2782,7 +2782,7 @@ async function startServer() {
   app.post('/api/custom-lab/generate-verified', express.json({ limit: '8mb' }), async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`custom-lab-verified:${clientIp}`, 12)) {
-      res.status(429).json({ error: 'Bạn tạo phòng Lab hơi nhanh. Vui lòng chờ một lát nhé.' });
+      res.status(429).json({ error: 'Bạn tạo phòng Lab quá nhanh. Vui lòng chờ trong giây lát rồi thử lại.' });
       return;
     }
 
@@ -3032,7 +3032,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`MathHelp server running at http://localhost:${PORT}`);
+    // Server listening on PORT
   });
 }
 

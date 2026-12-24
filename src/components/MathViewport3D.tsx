@@ -711,18 +711,18 @@ export const MathViewport3D = forwardRef<MathViewport3DHandle, MathViewport3DPro
             )}
           </div>
 
-          <div className="flex items-start justify-between gap-2 rounded-lg bg-emerald-50/80 px-2.5 py-1.5">
+          <div className="flex items-start justify-between gap-2 rounded-lg bg-teal-50/80 px-2.5 py-1.5">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+              <div className="flex items-center gap-1.5 font-semibold text-teal-800">
+                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal-600" />
                 <span>Toán thật:</span>
               </div>
-              <div className="mt-0.5 overflow-x-auto text-[11px] text-emerald-950">
+              <div className="mt-0.5 overflow-x-auto text-[11px] text-teal-950">
                 <MathFormula latex={activeGhost.trueFormulaLatex} />
               </div>
             </div>
             {ghostStats?.trueValue && (
-              <span className="shrink-0 font-mono text-[10px] font-bold text-emerald-700">
+              <span className="shrink-0 font-mono text-[10px] font-bold text-teal-700">
                 {ghostStats.trueValue}
               </span>
             )}

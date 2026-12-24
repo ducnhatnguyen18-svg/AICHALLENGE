@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Loader2,
   Radio,
 } from 'lucide-react';
 import type { LivePollSnapshot } from '../types/instructor';
@@ -119,9 +118,18 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
     <div className="flex min-h-[calc(100vh-61px)] items-center justify-center bg-[#F8FAFC] px-3 py-5 sm:px-4 sm:py-8">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
         {loading ? (
-          <div className="flex flex-col items-center py-12 text-slate-500">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-700" />
-            <p className="mt-3 text-sm">Đang tham gia câu hỏi lớp học...</p>
+          <div className="animate-pulse space-y-4 py-2" role="status" aria-label="Đang tải câu hỏi lớp học">
+            <div className="h-4 w-28 rounded bg-slate-200/80" />
+            <div className="space-y-2">
+              <div className="h-5 w-11/12 rounded bg-slate-200/80" />
+              <div className="h-5 w-3/4 rounded bg-slate-200/70" />
+            </div>
+            <div className="space-y-2.5 pt-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-12 w-full rounded-xl border border-slate-100 bg-slate-100/90" />
+              ))}
+            </div>
+            <p className="pt-1 text-center text-xs text-slate-500">Đang kết nối phiên câu hỏi lớp học…</p>
           </div>
         ) : !poll ? (
           <div className="py-8 text-center">
@@ -175,7 +183,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                     onClick={() => void handleVote(opt.id)}
                     className={`relative min-h-[48px] w-full overflow-hidden rounded-xl border px-3.5 py-3 text-left transition-all active:scale-[0.99] sm:px-4 sm:py-3.5 ${
                       isCorrect
-                        ? 'border-emerald-400 bg-emerald-50/40'
+                        ? 'border-teal-400 bg-teal-50/40'
                         : chosen
                           ? 'border-blue-600 bg-blue-50/50'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
@@ -185,7 +193,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                       <div
                         className={`absolute inset-y-0 left-0 transition-all duration-300 ${
                           isCorrect
-                            ? 'bg-emerald-200/70'
+                            ? 'bg-teal-200/70'
                             : chosen
                               ? 'bg-blue-200/60'
                               : 'bg-slate-100'
@@ -198,7 +206,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                         <span
                           className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold uppercase ${
                             isCorrect
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-teal-600 text-white'
                               : chosen
                                 ? 'bg-blue-700 text-white'
                                 : 'bg-slate-100 text-slate-700'
@@ -211,7 +219,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs font-bold text-slate-800">
-                        {isCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                        {isCorrect && <CheckCircle2 className="h-4 w-4 text-teal-600" />}
                         {showBars && <span>{pct}%</span>}
                       </span>
                     </div>
@@ -235,7 +243,7 @@ export function StudentPollPage({ pollId, onOpenLab }: StudentPollPageProps) {
               <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed">
                 {poll.explanation && (
                   <p className="text-slate-800">
-                    <strong className="text-emerald-700">Giải thích:</strong> {poll.explanation}
+                    <strong className="text-teal-700">Giải thích:</strong> {poll.explanation}
                   </p>
                 )}
                 {poll.commonTrap && (
