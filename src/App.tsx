@@ -29,6 +29,12 @@ const OmniboxModal = lazy(() =>
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
 );
+const StudioGallery = lazy(() =>
+  import('./components/StudioGallery').then((m) => ({ default: m.StudioGallery })),
+);
+const StudioPlayground = lazy(() =>
+  import('./components/StudioPlayground').then((m) => ({ default: m.StudioPlayground })),
+);
 
 function WorkspaceLoadingFallback({ label = 'Đang tải không gian 3D...' }: { label?: string }) {
   return (
@@ -67,6 +73,7 @@ import {
   saveStudyStats,
   type StudyStatsMap,
 } from './lib/studyStats';
+import type { GalleryCreation } from './lib/studioGallery';
 import type { CustomLabSpec } from './types/customLab';
 import type { CameraPose } from './types/instructor';
 import { ModuleId, SubjectId } from './types/math';
@@ -82,7 +89,8 @@ type ViewState =
   | { kind: 'overview' }
   | { kind: 'subject'; subjectId: SubjectId }
   | { kind: 'lab'; moduleId: ModuleId }
-  | { kind: 'custom-lab'; lab: CustomLabSpec };
+  | { kind: 'custom-lab'; lab: CustomLabSpec }
+  | { kind: 'studio'; mode: 'gallery' | 'playground'; remixOf?: GalleryCreation | null };
 
 export default function App() {
   const {
@@ -171,6 +179,7 @@ export default function App() {
   const [omniboxTab, setOmniboxTab] = useState<'create' | 'library'>('create');
   const [omniboxInitialPrompt, setOmniboxInitialPrompt] = useState('');
   const [sharedLabNotice, setSharedLabNotice] = useState<string | null>(null);
+  const [galleryRefreshSignal, setGalleryRefreshSignal] = useState(0);
 
   useEffect(() => {
     try {
@@ -507,10 +516,14 @@ export default function App() {
         ? `subject-${view.subjectId}`
         : view.kind === 'custom-lab'
           ? `custom-lab-${view.lab.id}`
-          : 'lab';
+          : view.kind === 'studio'
+            ? view.mode === 'gallery'
+              ? 'studio-gallery'
+              : `studio-playground-${view.remixOf?.id ?? 'new'}`
+            : 'lab';
 
   const navItems: Array<{
-    id: 'overview' | SubjectId;
+    id: 'overview' | 'studio' | SubjectId;
     label: string;
     active: boolean;
     color: string;
@@ -546,6 +559,16 @@ export default function App() {
       active: activeSubjectId === 'calculus-2',
       color: '#B45309',
       onClick: () => handleOpenSubject('calculus-2'),
+    },
+    {
+      id: 'studio',
+      label: 'Studio Sáng Tạo',
+      active: view.kind === 'studio',
+      color: '#0F766E',
+      onClick: () => {
+        setView({ kind: 'studio', mode: 'gallery' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      },
     },
   ];
 
@@ -611,8 +634,8 @@ export default function App() {
             MathHelp
           </button>
 
-          {/* Zone 2: 4 concise single-line text nav links with spring sliding indicator */}
-          <nav className="hidden h-full items-center gap-6 md:flex">
+          {/* Zone 2: concise single-line text nav links with spring sliding indicator */}
+          <nav className="hidden h-full items-center gap-4 lg:gap-6 md:flex">
             {navItems.map((item) => (
               <button
                 key={item.id}
@@ -725,9 +748,21 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={viewKey}
-              initial={view.kind === 'lab' ? { opacity: 0 } : { opacity: 0, y: 10 }}
-              animate={view.kind === 'lab' ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              exit={view.kind === 'lab' ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              initial={
+                view.kind === 'lab' || (view.kind === 'studio' && view.mode === 'playground')
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 10 }
+              }
+              animate={
+                view.kind === 'lab' || (view.kind === 'studio' && view.mode === 'playground')
+                  ? { opacity: 1 }
+                  : { opacity: 1, y: 0 }
+              }
+              exit={
+                view.kind === 'lab' || (view.kind === 'studio' && view.mode === 'playground')
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: -6 }
+              }
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
@@ -808,12 +843,61 @@ export default function App() {
                   </Suspense>
                 </ErrorBoundary>
               )}
+
+              {view.kind === 'studio' && view.mode === 'gallery' && (
+                <ErrorBoundary
+                  resetKey="studio-gallery"
+                  title="Không thể tải Phòng trưng bày Studio"
+                  description="Đã xảy ra lỗi khi mở Studio Sáng Tạo. Nhấn Đặt lại để thử tải lại trang."
+                  onReset={() => setView({ kind: 'studio', mode: 'gallery' })}
+                >
+                  <Suspense fallback={<WorkspaceLoadingFallback label="Đang tải Studio Sáng Tạo..." />}>
+                    <StudioGallery
+                      refreshSignal={galleryRefreshSignal}
+                      onRequestLogin={() => handleOpenAuth('login')}
+                      onOpenPlayground={(remixOf) => {
+                        setView({
+                          kind: 'studio',
+                          mode: 'playground',
+                          remixOf: remixOf ?? null,
+                        });
+                        window.scrollTo({ top: 0, behavior: 'auto' });
+                      }}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+
+              {view.kind === 'studio' && view.mode === 'playground' && (
+                <ErrorBoundary
+                  resetKey={`studio-playground-${view.remixOf?.id ?? 'new'}`}
+                  title="Không thể tải không gian sáng tạo 3D"
+                  description="Đã xảy ra lỗi khi khởi tạo mô hình 3D. Bạn có thể quay lại phòng trưng bày."
+                  onReset={() => setView({ kind: 'studio', mode: 'gallery' })}
+                >
+                  <Suspense fallback={<WorkspaceLoadingFallback label="Đang tải không gian sáng tạo 3D..." />}>
+                    <StudioPlayground
+                      remixSource={view.remixOf ?? null}
+                      onRequestLogin={() => handleOpenAuth('login')}
+                      onBackToGallery={() => {
+                        setView({ kind: 'studio', mode: 'gallery' });
+                        window.scrollTo({ top: 0, behavior: 'auto' });
+                      }}
+                      onSaved={() => {
+                        setGalleryRefreshSignal((n) => n + 1);
+                      }}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
 
         {/* Clean quiet footer on non-lab pages with safe bottom space for floating chat button */}
-        {view.kind !== 'lab' && view.kind !== 'custom-lab' && (
+        {view.kind !== 'lab' &&
+          view.kind !== 'custom-lab' &&
+          !(view.kind === 'studio' && view.mode === 'playground') && (
           <footer className="border-t border-slate-200 bg-white">
             <div className="mx-auto flex w-full max-w-[1200px] flex-col items-start justify-between gap-4 px-6 pt-6 pb-20 text-xs text-slate-500 sm:flex-row sm:items-center sm:pb-20 lg:px-8">
               <p>© 2026 MathHelp · Học liệu tương tác cho sinh viên năm nhất đại học.</p>
@@ -839,6 +923,16 @@ export default function App() {
                 >
                   Giải tích 2
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView({ kind: 'studio', mode: 'gallery' });
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                  className="transition-colors hover:text-slate-900"
+                >
+                  Studio Sáng Tạo
+                </button>
               </div>
             </div>
           </footer>
@@ -847,7 +941,11 @@ export default function App() {
         {!hideTopChrome && (
           <Suspense fallback={null}>
             <MathChatbot
-              isLabView={view.kind === 'lab' || view.kind === 'custom-lab'}
+              isLabView={
+                view.kind === 'lab' ||
+                view.kind === 'custom-lab' ||
+                (view.kind === 'studio' && view.mode === 'playground')
+              }
               context={view.kind === 'lab' ? chatContext : null}
               openSignal={chatOpenSignal}
               onSceneActions={handleSceneActions}

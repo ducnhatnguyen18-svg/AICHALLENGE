@@ -152,5 +152,69 @@ service cloud.firestore {
 
       allow delete: if isValidId(userId) && isOwner(userId);
     }
+
+    function isValidGalleryCreation(data) {
+      return data.keys().hasAll([
+          'authorUid',
+          'authorName',
+          'title',
+          'labSpec',
+          'likeCount',
+          'remixOfId',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorUid',
+          'authorName',
+          'title',
+          'labSpec',
+          'likeCount',
+          'remixOfId',
+          'createdAt'
+        ])
+        && data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 80
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.labSpec is map
+        && data.likeCount is int
+        && data.likeCount == 0
+        && (data.remixOfId == null || isValidId(data.remixOfId))
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /gallery_creations/{creationId} {
+      // Công khai để mọi người xem Gallery (kể cả chưa đăng nhập)
+      allow get: if isValidId(creationId);
+      allow list: if request.query.limit != null && request.query.limit <= 50;
+
+      // Chỉ người đã đăng nhập mới tạo tác phẩm với đúng schema và likeCount = 0
+      allow create: if isValidId(creationId)
+        && isSignedIn()
+        && isValidGalleryCreation(incoming());
+
+      // Chỉ cho phép thay đổi duy nhất likeCount (±1 đơn vị, >= 0); kể cả tác giả cũng không sửa field khác
+      allow update: if isValidId(creationId)
+        && isSignedIn()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['likeCount'])
+        && incoming().likeCount is int
+        && existing().likeCount is int
+        && incoming().likeCount >= 0
+        && (incoming().likeCount == existing().likeCount + 1
+          || incoming().likeCount == existing().likeCount - 1);
+
+      // Chỉ tác giả mới được xóa tác phẩm của mình
+      allow delete: if isValidId(creationId)
+        && isSignedIn()
+        && isOwner(existing().authorUid);
+    }
   }
 }

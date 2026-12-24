@@ -2975,6 +2975,157 @@ async function startServer() {
     }
   });
 
+  app.post('/api/studio/suggest-variation', express.json({ limit: '128kb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`studio-suggest:${clientIp}`, 20)) {
+      res.json({ suggestions: [] });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawElements = Array.isArray(body.currentElements) ? body.currentElements.slice(0, 12) : [];
+    const rawParams = Array.isArray(body.currentParams) ? body.currentParams.slice(0, 8) : [];
+
+    const validParams = rawParams
+      .filter((p): p is Record<string, unknown> => Boolean(p) && typeof p === 'object')
+      .map((p) => {
+        const key = sanitizeText(p.key, 32);
+        const min = typeof p.min === 'number' && Number.isFinite(p.min) ? p.min : -5;
+        const max = typeof p.max === 'number' && Number.isFinite(p.max) ? p.max : 5;
+        const defaultValue =
+          typeof p.defaultValue === 'number' && Number.isFinite(p.defaultValue) ? p.defaultValue : 0;
+        const label = sanitizeText(p.label, 60);
+        return key ? { key, label, min: Math.min(min, max), max: Math.max(min, max), defaultValue } : null;
+      })
+      .filter((p): p is { key: string; label: string; min: number; max: number; defaultValue: number } => Boolean(p));
+
+    if (rawElements.length === 0 || validParams.length === 0) {
+      res.json({ suggestions: [] });
+      return;
+    }
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.json({ suggestions: [] });
+      return;
+    }
+
+    const paramMap = new Map(validParams.map((p) => [p.key, p]));
+    const compactElements = rawElements
+      .filter((el): el is Record<string, unknown> => Boolean(el) && typeof el === 'object')
+      .map((el) => {
+        const type = sanitizeText(el.type, 32);
+        const expr = sanitizeText(el.expr, 160);
+        const xExpr = sanitizeText(el.xExpr, 120);
+        const yExpr = sanitizeText(el.yExpr, 120);
+        const zExpr = sanitizeText(el.zExpr, 120);
+        return {
+          type,
+          ...(expr ? { expr } : {}),
+          ...(xExpr ? { xExpr } : {}),
+          ...(yExpr ? { yExpr } : {}),
+          ...(zExpr ? { zExpr } : {}),
+        };
+      });
+
+    const prompt = [
+      'Bạn là trợ lý sáng tạo toán học. Nhìn vào các phần tử hình học và tham số hiện tại, gợi ý NGẮN GỌN 1-2 cách chỉnh 1 tham số cụ thể để tạo hiệu ứng hình học thú vị hơn (ví dụ tăng tần số, đổi biên độ, thêm độ xoắn).',
+      'Trả về DUY NHẤT JSON: { "suggestions": [{ "paramKey": "...", "suggestedValue": 1.5, "reason": "1 câu ngắn tiếng Việt" }] }.',
+      'KHÔNG bắt buộc người dùng làm theo, chỉ là gợi ý. paramKey phải khớp chính xác với key trong danh sách tham số và suggestedValue nằm trong [min, max].',
+      `Phần tử hiện tại: ${JSON.stringify(compactElements)}`,
+      `Tham số hiện tại: ${JSON.stringify(validParams)}`,
+    ].join('\n');
+
+    try {
+      const response = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: prompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'STUDIO_SUGGEST',
+        15000,
+      );
+      const parsed = parseJsonSafely(response.output_text);
+      const list = Array.isArray(parsed?.suggestions) ? parsed.suggestions : [];
+      const suggestions = list
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => {
+          const paramKey = typeof item.paramKey === 'string' ? item.paramKey.trim() : '';
+          const meta = paramMap.get(paramKey);
+          const rawVal =
+            typeof item.suggestedValue === 'number' && Number.isFinite(item.suggestedValue)
+              ? item.suggestedValue
+              : NaN;
+          const reason = sanitizeText(item.reason, 180);
+          if (!meta || !Number.isFinite(rawVal) || !reason) return null;
+          const clamped = Math.max(meta.min, Math.min(meta.max, rawVal));
+          return {
+            paramKey,
+            suggestedValue: Number(clamped.toFixed(2)),
+            reason,
+          };
+        })
+        .filter((item): item is { paramKey: string; suggestedValue: number; reason: string } => Boolean(item))
+        .slice(0, 2);
+
+      res.json({ suggestions });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  });
+
+  app.post('/api/studio/generate-title', express.json({ limit: '64kb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`studio-title:${clientIp}`, 20)) {
+      res.json({ title: 'Tác phẩm không tên' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const mainFormulaLatex = sanitizeText(body.mainFormulaLatex, 280);
+    const elementTypes = Array.isArray(body.elementTypes)
+      ? body.elementTypes
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => sanitizeText(t, 40))
+          .filter(Boolean)
+          .slice(0, 10)
+      : [];
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.json({ title: 'Tác phẩm không tên' });
+      return;
+    }
+
+    const prompt = [
+      'Bạn là người đặt tên tác phẩm nghệ thuật toán học, phong cách học thuật/thơ, KHÔNG trẻ con, KHÔNG dùng emoji.',
+      "Dựa trên công thức và loại hình học, đặt 1 tên ngắn gọn (tối đa 5 từ) kiểu 'Xoáy Hyperbol', 'Dải Möbius Vô Tận', 'Yên Ngựa Parabolic'.",
+      'Trả về DUY NHẤT JSON: { "title": "..." }.',
+      `Công thức chính: ${mainFormulaLatex || '(không có)'}`,
+      `Loại phần tử hình học: ${elementTypes.join(', ') || 'surface3d'}`,
+    ].join('\n');
+
+    try {
+      const response = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: prompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'STUDIO_TITLE',
+        10000,
+      );
+      const parsed = parseJsonSafely(response.output_text);
+      const title = sanitizeText(parsed?.title, 100);
+      res.json({ title: title || 'Tác phẩm không tên' });
+    } catch {
+      res.json({ title: 'Tác phẩm không tên' });
+    }
+  });
+
   app.post('/api/custom-labs', express.json({ limit: '512kb' }), (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`custom-lab-share:${clientIp}`, 30)) {
