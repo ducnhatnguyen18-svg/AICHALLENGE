@@ -67,6 +67,19 @@ export interface TheoryBlock {
   latex?: string;
 }
 
+export interface WorkedExampleStep {
+  label: string;
+  content: string;
+  latex?: string;
+}
+
+export interface WorkedExample {
+  id: string;
+  problemStatement: string;
+  steps: WorkedExampleStep[];
+  finalAnswer: string;
+}
+
 export interface MisconceptionGhost {
   id: string;
   title: string;
@@ -106,6 +119,7 @@ export interface ModuleDef {
   quiz: QuizQuestion;
   legend: { label: string; color: string }[];
   misconceptions?: MisconceptionGhost[];
+  workedExamples?: WorkedExample[];
 }
 
 export interface SubjectDef {

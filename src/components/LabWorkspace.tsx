@@ -48,6 +48,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
 import { MathViewport3D, type MathViewport3DHandle } from './MathViewport3D';
 import { ShareQrModal } from './ShareQrModal';
+import { TheoryModal } from './TheoryModal';
 
 const InstructorPackModal = lazy(() =>
   import('./InstructorPackModal').then((m) => ({ default: m.InstructorPackModal })),
@@ -83,7 +84,7 @@ interface LabWorkspaceProps {
   onOpenChat?: () => void;
 }
 
-type DeckTab = 'controls' | 'theory' | 'quiz';
+type DeckTab = 'controls' | 'quiz';
 type PracticeMode = 'challenge' | 'mcq';
 
 const C1_EXAMPLES: Partial<Record<ModuleId, string[]>> = {
@@ -157,6 +158,7 @@ export function LabWorkspace({
 
   const { settings } = useAppPreferences();
   const [deckTab, setDeckTab] = useState<DeckTab>('controls');
+  const [theoryModalOpen, setTheoryModalOpen] = useState(false);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>(
     moduleChallenges.length > 0 ? 'challenge' : 'mcq',
   );
@@ -883,7 +885,15 @@ export function LabWorkspace({
         </div>
 
         <div className="flex-1 divide-y divide-slate-100 py-2">
-          {SUBJECTS.map((subj) => {
+          {(() => {
+            const subj = SUBJECTS.find((s) => s.id === mod.subjectId);
+            if (!subj) {
+              return (
+                <div className="px-4 py-6 text-xs text-slate-500">
+                  Không tìm thấy danh mục môn học hiện tại.
+                </div>
+              );
+            }
             const subMods = getModulesBySubject(subj.id);
             return (
               <div key={subj.id} className="px-3 py-3">
@@ -940,7 +950,7 @@ export function LabWorkspace({
                 </ul>
               </div>
             );
-          })}
+          })()}
         </div>
 
         {/* Completion footer inside sidebar */}
@@ -1215,7 +1225,7 @@ export function LabWorkspace({
           </h2>
 
           {/* Instructor Mode Toolbar */}
-          <div className="mt-3 grid grid-cols-3 gap-1.5">
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={handleOpenShareQr}
@@ -1245,15 +1255,24 @@ export function LabWorkspace({
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span>Soạn bài AI</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setTheoryModalOpen(true)}
+              title="Mở khung Lý thuyết trọng tâm & Bài tập ví dụ từng bước"
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 whitespace-nowrap"
+            >
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <span>Lý thuyết &amp; Ví dụ</span>
+            </button>
           </div>
         </div>
 
-        {/* 3 Clean Functional Tabs with sliding spring pill */}
-        <div className="grid grid-cols-3 border-b border-slate-200 bg-[#F8FAFC] p-1">
+        {/* 2 Clean Functional Tabs with sliding spring pill */}
+        <div className="grid grid-cols-2 border-b border-slate-200 bg-[#F8FAFC] p-1">
           {(
             [
               { id: 'controls', label: 'Điều khiển', Icon: Sliders },
-              { id: 'theory', label: 'Lý thuyết', Icon: BookOpen },
               { id: 'quiz', label: 'Bài tập', Icon: HelpCircle },
             ] as const
           ).map(({ id, label, Icon }) => {
@@ -1695,45 +1714,6 @@ export function LabWorkspace({
             </div>
           )}
 
-          {deckTab === 'theory' && (
-            <div className="space-y-5">
-              <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-4">
-                <p className="text-xs font-medium text-slate-500">Công thức trọng tâm</p>
-                <div className="mt-2 text-slate-900">
-                  <MathFormula latex={mod.mainFormulaLatex} display />
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                  {mod.formulaCaption}
-                </p>
-              </div>
-
-              {mod.theory.map((block) => (
-                <div key={block.heading} className="space-y-2">
-                  <h3 className="font-display text-sm font-semibold text-slate-900">
-                    {block.heading}
-                  </h3>
-                  <p className="text-[13px] leading-[1.68] text-slate-600">{block.body}</p>
-                  {block.latex && (
-                    <div className="rounded-lg border border-slate-100 bg-[#F8FAFC] px-3 py-2 text-slate-800">
-                      <MathFormula latex={block.latex} display />
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              <div className="space-y-3 border-t border-slate-200 pt-4">
-                <div className="rounded-lg bg-slate-50 p-3.5 border border-slate-200/80">
-                  <p className="text-xs font-semibold text-slate-900">Gợi ý quan sát 3D</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{mod.intuition}</p>
-                </div>
-                <div className="rounded-lg bg-amber-50/60 p-3.5 border border-amber-200/70">
-                  <p className="text-xs font-semibold text-amber-900">Mẹo làm bài thi</p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-900/90">{mod.examTip}</p>
-                </div>
-              </div>
-            </div>
-          )}
-
           {deckTab === 'quiz' && (
             <div className="space-y-4">
               {moduleChallenges.length > 0 && (
@@ -1975,6 +1955,13 @@ export function LabWorkspace({
         </div>
       </aside>
       )}
+
+      {/* Theory & Worked Examples Modal */}
+      <TheoryModal
+        module={mod}
+        open={theoryModalOpen}
+        onClose={() => setTheoryModalOpen(false)}
+      />
 
       {/* Instructor Mode Modals */}
       <ShareQrModal

@@ -113,13 +113,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Ba dạng biểu diễn hệ Ax = b (Bài 1)',
-        body: 'Cùng một hệ tuyến tính có thể đọc theo dạng hàng (giao của các mặt phẳng), dạng cột x₁v₁ + x₂v₂ + … + xₙvₙ = b (biểu diễn b thành tổ hợp tuyến tính các cột), hoặc dạng ma trận mở rộng [A|b] để khử Gauss về ma trận bậc thang [U|b′].',
+        body: 'Một hệ m phương trình tuyến tính n ẩn là tập các ràng buộc bậc nhất đồng thời lên vectơ ẩn x ∈ ℝⁿ, có thể đọc theo dạng hàng (giao của các mặt phẳng), dạng cột x₁v₁ + ⋯ + xₙvₙ = b (biểu diễn b thành tổ hợp tuyến tính các cột của A), hoặc dạng ma trận mở rộng [A|b]. Trên mô phỏng, khi chuyển "Dạng biểu diễn hệ" giữa Dạng hàng và Dạng cột với cùng bộ vế phải b, giao điểm của 3 mặt phẳng chính là 3 hệ số kéo dài nối đuôi nhau của v₁, v₂, v₃ chạm đầu mút b. Ví dụ: hệ x₁ + 2x₂ = 5 và 3x₁ − x₂ = 1 ở dạng cột là x₁(1, 3)ᵀ + x₂(2, −1)ᵀ = (5, 1)ᵀ, cho nghiệm x₁ = 1, x₂ = 2 vì 1(1, 3)ᵀ + 2(2, −1)ᵀ = (5, 1)ᵀ. Lưu ý thường gặp: khi đọc dạng cột, phải ghép đúng hệ số xⱼ với cột thứ j chứ không phải hàng thứ j.',
         latex: 'x_1v_1 + x_2v_2 + \\cdots + x_nv_n = b \\iff Ax = b',
       },
       {
         heading: 'Hạng, Cronecker–Capelli & Nghiệm đầy đủ (Bài 6)',
-        body: 'Hệ có nghiệm khi và chỉ khi r(A) = r([A|b]) = r. Nếu r = n hệ có nghiệm duy nhất (có thể tính bằng quy tắc Cramer xⱼ = det Bⱼ / det A ở Bài 4). Nếu r < n, đặt n−r biến tự do tìm nghiệm đặc biệt s₁,…,sₙ₋ᵣ của Ax = 0 và cộng với nghiệm riêng xₚ: x = xₙ + xₚ.',
+        body: 'Hạng r(A) là số hàng khác 0 sau khi khử Gauss về bậc thang; định lí Cronecker–Capelli khẳng định hệ có nghiệm khi và chỉ khi r(A) = r([A|b]) = r. Về hình học, khi r < n, giao của các mặt phẳng không co về một điểm mà là một đường thẳng hoặc mặt phẳng trượt theo n − r phương nghiệm thuần nhất (xem preset "Vô số (x = xₙ + xₚ)"); còn khi r(A) < r([A|b]) các mặt phẳng song song hoặc cắt lệch nhau (preset "Vô nghiệm"). Ví dụ: hệ x₁ + x₂ + x₃ = 2 và 2x₁ + 2x₂ + 2x₃ = 4 có r(A) = r([A|b]) = 1 < 3; đặt x₂ = c₁, x₃ = c₂ thu được nghiệm đầy đủ x = c₁(−1, 1, 0)ᵀ + c₂(−1, 0, 1)ᵀ + (2, 0, 0)ᵀ (thử lại: (2 − c₁ − c₂) + c₁ + c₂ = 2). Sai lầm phổ biến: quên cộng nghiệm riêng xₚ hoặc nhầm r(A) = n với hệ luôn có nghiệm (nếu m > n vẫn có thể vô nghiệm).',
         latex: 'x = c_1s_1 + \\cdots + c_{n-r}s_{n-r} + x_p',
+      },
+      {
+        heading: 'Khử Gauss & Các phép biến đổi sơ cấp theo hàng (Bài 1 & 6)',
+        body: 'Khử Gauss là quá trình dùng ba phép biến đổi sơ cấp theo hàng (đổi chỗ hai hàng, nhân hàng với số khác 0, cộng bội của hàng này vào hàng khác) để đưa [A|b] về ma trận bậc thang [U|b′] mà không làm thay đổi tập nghiệm. Về mặt hình học, mỗi phép biến đổi hàng thay các mặt phẳng ban đầu bằng những mặt phẳng mới đơn giản hơn (dần song song với trục tọa độ) nhưng giữ nguyên đường hoặc điểm giao chung. Ví dụ: [1 2 | 5; 3 −1 | 1] thực hiện h₂ ← h₂ − 3h₁ cho [1 2 | 5; 0 −7 | −14], từ đó suy ra x₂ = (−14)/(−7) = 2 rồi thế ngược x₁ = 5 − 2(2) = 1. Lưu ý: khi hệ có nghiệm, tuyệt đối không áp dụng phép biến đổi sơ cấp lên cột trên ma trận mở rộng vì sẽ làm đảo trộn ẩn số.',
+        latex: '[A \\mid b] \\xrightarrow{\\text{biến đổi hàng}} [U \\mid b\']',
+      },
+      {
+        heading: 'Quy tắc Cramer & Điều kiện khả nghịch (Bài 4)',
+        body: 'Quy tắc Cramer áp dụng riêng cho hệ vuông n × n có định thức det(A) ≠ 0, cho nghiệm duy nhất xⱼ = det(Bⱼ) / det(A), trong đó Bⱼ là ma trận thu được khi thay cột j của A bằng véc tơ vế phải b. Về hình học, mỗi tỉ số det(Bⱼ) / det(A) đo tỉ lệ thể tích có hướng giữa hình hộp khi thay cột j bằng b so với hình hộp gốc tạo bởi các cột của A, nên chỉ tồn tại duy nhất khi hình hộp gốc không xẹp phẳng (|A| ≠ 0). Ví dụ: với hệ x₁ + 2x₂ = 5, 3x₁ − x₂ = 1 có det(A) = −1 − 6 = −7 ≠ 0, det(B₁) = −5 − 2 = −7, det(B₂) = 1 − 15 = −14 nên x₁ = (−7)/(−7) = 1 và x₂ = (−14)/(−7) = 2. Sai lầm hay gặp: áp dụng Cramer khi det(A) = 0 rồi kết luận vội hệ vô nghiệm — thực tế khi det(A) = 0 hệ có thể vô số nghiệm hoặc vô nghiệm, phải dùng Cronecker–Capelli.',
+        latex: 'x_j = \\frac{\\det(B_j)}{\\det(A)}, \\qquad \\det(A) \\neq 0',
       },
     ],
     intuition: 'Chuyển giữa "Dạng hàng" và "Dạng cột" với cùng một bộ vế phải b: nghiệm duy nhất vừa là giao điểm của 3 mặt phẳng, vừa là 3 hệ số co giãn nối đuôi nhau của v₁, v₂, v₃ để chạm đúng đầu mút véc tơ b.',
@@ -135,6 +145,57 @@ export const MODULES: ModuleDef[] = [
       correctId: 'c',
       explanation: 'Hệ có nghiệm khi r(A) = r([A|b]) = r, và có vô số nghiệm khi còn ít nhất một biến tự do tức r < n.',
     },
+    workedExamples: [
+      {
+        id: 'la-systems-ex1',
+        problemStatement: 'Giải hệ phương trình tuyến tính bằng phương pháp khử Gauss: x₁ + 2x₂ − x₃ = 4; 2x₁ + 5x₂ − x₃ = 11; −x₁ − x₂ + 3x₃ = 0.',
+        steps: [
+          {
+            label: 'Bước 1: Lập ma trận mở rộng [A | b]',
+            content: 'Ghi các hệ số ẩn x₁, x₂, x₃ và cột vế phải b theo đúng thứ tự phương trình.',
+            latex: '[A \\mid b] = \\left[\\begin{array}{ccc|c} 1 & 2 & -1 & 4 \\\\ 2 & 5 & -1 & 11 \\\\ -1 & -1 & 3 & 0 \\end{array}\\right]',
+          },
+          {
+            label: 'Bước 2: Khử ẩn x₁ ở hàng 2 và hàng 3',
+            content: 'Thực hiện phép biến đổi sơ cấp theo hàng h₂ ← h₂ − 2h₁ và h₃ ← h₃ + h₁ để tạo số 0 dưới phần tử trụ đầu tiên.',
+            latex: '\\left[\\begin{array}{ccc|c} 1 & 2 & -1 & 4 \\\\ 0 & 1 & 1 & 3 \\\\ 0 & 1 & 2 & 4 \\end{array}\\right]',
+          },
+          {
+            label: 'Bước 3: Khử ẩn x₂ ở hàng 3 & kiểm tra hạng',
+            content: 'Thực hiện h₃ ← h₃ − h₂. Ma trận bậc thang có r(A) = r([A | b]) = 3 = n nên hệ có nghiệm duy nhất.',
+            latex: '\\left[\\begin{array}{ccc|c} 1 & 2 & -1 & 4 \\\\ 0 & 1 & 1 & 3 \\\\ 0 & 0 & 1 & 1 \\end{array}\\right]',
+          },
+          {
+            label: 'Bước 4: Thế ngược tìm nghiệm',
+            content: 'Từ dưới lên: x₃ = 1, suy ra x₂ = 3 − x₃ = 2 và x₁ = 4 − 2x₂ + x₃ = 4 − 4 + 1 = 1.',
+            latex: 'x_3 = 1, \\quad x_2 = 2, \\quad x_1 = 1',
+          },
+        ],
+        finalAnswer: 'Nghiệm duy nhất là x = (1, 2, 1)ᵀ (kiểm tra: 1 + 4 − 1 = 4; 2 + 10 − 1 = 11; −1 − 2 + 3 = 0).',
+      },
+      {
+        id: 'la-systems-ex2',
+        problemStatement: 'Tìm nghiệm đầy đủ dạng x = xₙ + xₚ của hệ: x₁ + x₂ − x₃ = 2; 2x₁ + 3x₂ − x₃ = 5; 3x₁ + 4x₂ − 2x₃ = 7.',
+        steps: [
+          {
+            label: 'Bước 1: Lập ma trận mở rộng và khử x₁',
+            content: 'Thực hiện h₂ ← h₂ − 2h₁ và h₃ ← h₃ − 3h₁ trên ma trận mở rộng.',
+            latex: '\\left[\\begin{array}{ccc|c} 1 & 1 & -1 & 2 \\\\ 2 & 3 & -1 & 5 \\\\ 3 & 4 & -2 & 7 \\end{array}\\right] \\to \\left[\\begin{array}{ccc|c} 1 & 1 & -1 & 2 \\\\ 0 & 1 & 1 & 1 \\\\ 0 & 1 & 1 & 1 \\end{array}\\right]',
+          },
+          {
+            label: 'Bước 2: Đưa về bậc thang & áp dụng Cronecker–Capelli',
+            content: 'Thực hiện h₃ ← h₃ − h₂ thu được hàng 3 toàn 0. Ta có r(A) = r([A | b]) = 2 < 3 = n nên hệ vô số nghiệm với 3 − 2 = 1 biến tự do.',
+            latex: '\\left[\\begin{array}{ccc|c} 1 & 1 & -1 & 2 \\\\ 0 & 1 & 1 & 1 \\\\ 0 & 0 & 0 & 0 \\end{array}\\right]',
+          },
+          {
+            label: 'Bước 3: Biểu diễn ẩn chính theo biến tự do',
+            content: 'Đặt biến tự do x₃ = c (c ∈ ℝ). Từ hàng 2 được x₂ = 1 − c; thế lên hàng 1 được x₁ = 2 − (1 − c) + c = 1 + 2c.',
+            latex: 'x = \\begin{pmatrix}1 + 2c\\\\ 1 - c\\\\ c\\end{pmatrix} = c\\begin{pmatrix}2\\\\ -1\\\\ 1\\end{pmatrix} + \\begin{pmatrix}1\\\\ 1\\\\ 0\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'x = c(2, −1, 1)ᵀ + (1, 1, 0)ᵀ với c ∈ ℝ (nghiệm thuần nhất xₙ = c(2, −1, 1)ᵀ, nghiệm riêng xₚ = (1, 1, 0)ᵀ).',
+      },
+    ],
   },
   {
     id: 'la-transform',
@@ -183,12 +244,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Định thức, Khai triển Laplace & Nghịch đảo (Bài 2–4)',
-        body: 'Bài giảng trình bày 2 cách tìm A⁻¹: khử Gauss [A|I] → [I|A⁻¹] và công thức phần phụ đại số A⁻¹ = (1/|A|)Cᵀ với Cᵢⱼ = (−1)ⁱ⁺ʲ|Mᵢⱼ|. Ghi nhớ các công thức nhanh: |tA| = tⁿ|A|, |AB| = |A||B|, |A⁻¹| = 1/|A| và |Aᵏ| = |A|ᵏ (nhưng |A+B| ≠ |A|+|B|).',
+        body: 'Định thức |A| là một đại lượng vô hướng gắn với ma trận vuông A biểu thị hệ số nhân thể tích có hướng của phép biến đổi tương ứng; A khả nghịch khi và chỉ khi |A| ≠ 0, khi đó A⁻¹ = (1/|A|)Cᵀ với Cᵢⱼ = (−1)ⁱ⁺ʲ|Mᵢⱼ| (hoặc dùng khử Gauss [A|I] → [I|A⁻¹]). Trên mô phỏng, kéo các thanh trượt hàng 1–3 cho thấy khi nhân cả 3 cột với hệ số k thì khối hộp phóng theo cả 3 chiều nên thể tích nhân k³ chứ không phải k. Ví dụ: nếu ma trận cấp 3 có |A| = 7 thì |2A| = 2³·7 = 56; với B = [2 1; 5 3] có |B| = 6 − 5 = 1, C = [3 −5; −1 2], suy ra B⁻¹ = Cᵀ = [3 −1; −5 2] (kiểm tra BB⁻¹ = I). Sai lầm phổ biến: nhầm |2A| = 2|A| hoặc tách sai |A + B| = |A| + |B|.',
         latex: 'C_{ij} = (-1)^{i+j}|M_{ij}|, \\quad |tA| = t^n|A|, \\quad (A\\circ B)_{ij} = a_{ij}b_{ij}',
       },
       {
         heading: 'Ảnh Im T và Hạt nhân Ker T (Bài 13)',
-        body: 'Với ma trận chính tắc A = [T(e₁) … T(eₙ)], ta luôn có Im T = C(A) và Ker T = N(A). Khi |A| = 0, một số phương bị ép về 0 (dim Ker T ≥ 1), làm khối hộp 3D xẹp phẳng thành mặt hoặc đường thẳng.',
+        body: 'Với ánh xạ tuyến tính T(v) = Av từ ℝⁿ vào ℝᵐ, ảnh Im T = C(A) là tập mọi véc tơ đầu ra có thể đạt tới, còn hạt nhân Ker T = N(A) = {v : Av = 0} là tập các phương bị ép về gốc tọa độ; hai không gian con thỏa định lí số chiều dim Im T + dim Ker T = n. Khi chọn preset "Suy biến |A|=0" và chạy hoạt ảnh t từ 0 → 1, khối hộp 3D xẹp phẳng thành một hình bình hành (dim Im T = 2), nghĩa là có đúng 1 phương độc lập bị triệt tiêu (dim Ker T = 1). Ví dụ: với ma trận ở preset đó A = [1 0.8 0; 0 0 0; 0.2 0.6 1], hàng 2 toàn 0 nên |A| = 0; giải Av = 0 với v₂ = 1 cho v₁ = −0.8 và v₃ = −0.44 (thử lại hàng 3: 0.2(−0.8) + 0.6(1) − 0.44 = 0). Lưu ý: đừng nhầm |A| = 0 chỉ là phép xoay méo — nó luôn làm không gian mất ít nhất một chiều (thể tích ảnh bằng 0).',
+        latex: '\\operatorname{Im}T = C(A), \\quad \\operatorname{Ker}T = N(A), \\quad \\dim\\operatorname{Im}T + \\dim\\operatorname{Ker}T = n',
+      },
+      {
+        heading: 'Ma trận chính tắc T(v) = Av & Ý nghĩa cột của A (Bài 2 & 13)',
+        body: 'Mọi phép biến đổi tuyến tính T : ℝⁿ → ℝᵐ được xác định duy nhất bởi ảnh của các véc tơ cơ sở chính tắc e₁, …, eₙ: cột thứ j của ma trận A chính là T(eⱼ). Trên mô phỏng 3D, ba mũi tên đỏ, xanh lá, xanh dương lần lượt biểu diễn T(e₁), T(e₂), T(e₃), còn khối hộp xanh nhạt là ảnh của hình lập phương đơn vị dưới T. Ví dụ: với ma trận mặc định A = [1.2 0.4 0; 0 1 0.3; 0 0 1.1] (tam giác trên), định thức bằng tích đường chéo |A| = 1.2 × 1 × 1.1 = 1.32, và ảnh của v = (1, 1, 0)ᵀ là T(v) = Av = (1.6, 1, 0)ᵀ = 1·T(e₁) + 1·T(e₂). Lưu ý: khi hợp hai phép biến đổi T₂ ∘ T₁, thứ tự nhân ma trận là A₂A₁ (không giao hoán nói chung).',
+        latex: 'A = [T(e_1)\\;T(e_2)\\;\\cdots\\;T(e_n)], \\qquad T(v) = Av',
+      },
+      {
+        heading: 'Dấu của định thức: Phép quay và Phép đối xứng (Bài 3)',
+        body: 'Giá trị tuyệt đối ||A|| cho tỉ lệ thay đổi thể tích, còn dấu của |A| cho biết phép biến đổi có bảo toàn định hướng không gian hay không: |A| > 0 giữ nguyên quy tắc bàn tay phải, |A| < 0 đảo hướng thành phản chiếu. Trong mô phỏng, preset "Quay 45° (Oy)" giữ nguyên hình dáng lập phương (|R| = 1), còn preset "Đối xứng (|A|<0)" lật ngược cột đỏ T(e₁) sang âm trục x (|A| = −1). Ví dụ: phép quay quanh trục Oy một góc 45° chính xác có R_y = [√2/2 0 √2/2; 0 1 0; −√2/2 0 √2/2] với |R_y| = (√2/2)² + (√2/2)² = 1; phép đối xứng qua Oyz là diag(−1, 1, 1) có |A| = −1. Sai lầm hay gặp: cho rằng định thức âm nghĩa là "thể tích âm" hay "không khả nghịch" — chỉ |A| = 0 mới suy biến.',
+        latex: '\\det(R_y(\\theta)) = \\cos^2\\theta + \\sin^2\\theta = 1, \\qquad \\det(\\operatorname{diag}(-1,1,1)) = -1',
       },
     ],
     intuition: 'Bấm "Suy biến |A|=0" rồi chạy hoạt ảnh t từ 0 → 1: khối hộp bị ép thành hình bình hành phẳng, minh họa trực quan dim Im T = 2 và dim Ker T = 1.',
@@ -229,6 +301,57 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Thể tích mất đi',
         recommendedParams: { t: 1, a11: 1, a12: 0.8, a13: 0, a21: 0, a22: 0, a23: 0, a31: 0.2, a32: 0.6, a33: 1 },
         recommendedCamera: 'default',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'la-transform-ex1',
+        problemStatement: 'Tính định thức và ma trận nghịch đảo A⁻¹ bằng ma trận phần phụ đại số cho A = [2 1 0; 1 1 1; 0 1 1].',
+        steps: [
+          {
+            label: 'Bước 1: Tính định thức |A| theo hàng 1',
+            content: 'Khai triển Laplace dọc hàng 1 để kiểm tra điều kiện khả nghịch |A| ≠ 0.',
+            latex: '|A| = 2(1\\cdot 1 - 1\\cdot 1) - 1(1\\cdot 1 - 1\\cdot 0) + 0 = -1 \\neq 0',
+          },
+          {
+            label: 'Bước 2: Tính 9 phần phụ đại số Cᵢⱼ = (−1)ⁱ⁺ʲ|Mᵢⱼ|',
+            content: 'Lưu ý bảng dấu bàn cờ (+, −, +; −, +, −; +, −, +) khi tính từng định thức con cấp 2.',
+            latex: 'C = \\begin{pmatrix} 0 & -1 & 1 \\\\ -1 & 2 & -2 \\\\ 1 & -2 & 1 \\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Áp dụng A⁻¹ = (1/|A|)Cᵀ',
+            content: 'Chuyển vị C (ở đây C đối xứng) rồi chia cho |A| = −1 (tức đổi dấu toàn bộ phần tử).',
+            latex: 'A^{-1} = \\frac{1}{-1}C^T = \\begin{pmatrix} 0 & 1 & -1 \\\\ 1 & -2 & 2 \\\\ -1 & 2 & -1 \\end{pmatrix}',
+          },
+          {
+            label: 'Bước 4: Thử lại tích AA⁻¹',
+            content: 'Nhân từng hàng của A với từng cột của A⁻¹ để đảm bảo thu được ma trận đơn vị I₃.',
+            latex: 'AA^{-1} = \\begin{pmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{pmatrix} = I_3',
+          },
+        ],
+        finalAnswer: '|A| = −1 và A⁻¹ = [0 1 −1; 1 −2 2; −1 2 −1].',
+      },
+      {
+        id: 'la-transform-ex2',
+        problemStatement: 'Cho ánh xạ tuyến tính T(v) = Av với A = [1 2 −1; 2 4 1; 1 2 2]. Tìm số chiều và một cơ sở của Im T và Ker T.',
+        steps: [
+          {
+            label: 'Bước 1: Khử Gauss ma trận A về dạng bậc thang U',
+            content: 'Thực hiện h₂ ← h₂ − 2h₁, h₃ ← h₃ − h₁, sau đó h₃ ← h₃ − h₂.',
+            latex: 'A \\to \\begin{pmatrix} 1 & 2 & -1 \\\\ 0 & 0 & 3 \\\\ 0 & 0 & 3 \\end{pmatrix} \\to U = \\begin{pmatrix} 1 & 2 & -1 \\\\ 0 & 0 & 3 \\\\ 0 & 0 & 0 \\end{pmatrix}',
+          },
+          {
+            label: 'Bước 2: Xác định Im T = C(A)',
+            content: 'Các cột trụ nằm ở vị trí cột 1 và cột 3 nên dim Im T = r(A) = 2; lấy cột 1 và cột 3 của ma trận A ban đầu làm cơ sở.',
+            latex: '\\mathcal{B}_{\\operatorname{Im}T} = \\left\\{\\begin{pmatrix}1\\\\2\\\\1\\end{pmatrix}, \\begin{pmatrix}-1\\\\1\\\\2\\end{pmatrix}\\right\\}',
+          },
+          {
+            label: 'Bước 3: Xác định Ker T = N(A)',
+            content: 'Theo định lí số chiều, dim Ker T = 3 − 2 = 1. Giải Uv = 0: 3v₃ = 0 ⇒ v₃ = 0; đặt biến tự do v₂ = 1 ⇒ v₁ = −2.',
+            latex: '\\mathcal{B}_{\\operatorname{Ker}T} = \\left\\{\\begin{pmatrix}-2\\\\1\\\\0\\end{pmatrix}\\right\\}',
+          },
+        ],
+        finalAnswer: 'dim Im T = 2 với cơ sở {(1, 2, 1)ᵀ, (−1, 1, 2)ᵀ}; dim Ker T = 1 với cơ sở {(−2, 1, 0)ᵀ}.',
       },
     ],
   },
@@ -277,13 +400,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Định lí cơ bản ĐSTT – Phần 1 & 2 (Bài 5, 7 & 8)',
-        body: 'Với ma trận A cấp m × n có hạng r(A) = r: dim C(A) = dim C(Aᵀ) = r, dim N(A) = n − r, dim N(Aᵀ) = m − r. Hơn nữa N(A) ⊥ C(Aᵀ) trong ℝⁿ và C(A) ⊥ N(Aᵀ) trong ℝᵐ.',
+        body: 'Mọi ma trận A cấp m × n có hạng r(A) = r gắn với bốn không gian con cơ bản: không gian cột C(A) và hạt nhân trái N(Aᵀ) trong ℝᵐ; không gian hàng C(Aᵀ) và không gian nghiệm N(A) trong ℝⁿ. Chúng trực giao từng cặp: N(A) ⊥ C(Aᵀ) và C(A) ⊥ N(Aᵀ). Trên mô phỏng 3D (m = 3, n = 2), mặt phẳng xanh C(A) = span{u, v} luôn vuông góc tuyệt đối với mũi tên đỏ u × v đại diện cho N(Aᵀ). Ví dụ: nếu A cấp 3 × 5 có r(A) = 2 thì dim C(A) = dim C(Aᵀ) = 2, dim N(A) = 5 − 2 = 3 và dim N(Aᵀ) = 3 − 2 = 1 (kiểm tra tổng chiều: 2 + 1 = 3 = m và 2 + 3 = 5 = n). Lưu ý: cơ sở của C(A) phải lấy từ các cột trụ của ma trận A ban đầu, không lấy từ ma trận bậc thang U.',
         latex: 'N(A)^\\perp = C(A^T), \\qquad C(A)^\\perp = N(A^T)',
       },
       {
         heading: 'Chuẩn của véc tơ (Bài 11)',
-        body: 'Ba chuẩn thường gặp trong bài giảng thỏa mãn bất đẳng thức tương đương: ‖x‖∞ ≤ ‖x‖₂ ≤ ‖x‖₁ ≤ √n‖x‖₂ ≤ n‖x‖∞.',
+        body: 'Chuẩn là hàm đo "độ dài" trừu tượng của véc tơ thỏa tính dương, đồng nhất tuyệt đối và bất đẳng thức tam giác; ba chuẩn thông dụng nhất là chuẩn Manhattan (‖x‖₁), chuẩn Euclid (‖x‖₂) và chuẩn cực đại (‖x‖∞). Về hình học trong ℝ³, kéo u, v trên mô phỏng giúp phân biệt độ dài đoạn mũi tên (‖u‖₂) với tổng bước đi theo 3 trục (‖u‖₁) hay tọa độ lớn nhất (‖u‖∞). Ví dụ: với x = (3, −4, 0)ᵀ ta có ‖x‖∞ = 4, ‖x‖₂ = √(9 + 16 + 0) = 5 và ‖x‖₁ = 3 + 4 + 0 = 7, thỏa 4 ≤ 5 ≤ 7 ≤ 5√3 ≈ 8.66 ≤ 12. Sai lầm hay gặp: quên lấy trị tuyệt đối khi tính ‖x‖₁ và ‖x‖∞ nên ra giá trị âm với tọa độ âm.',
         latex: '\\|x\\|_1 = \\sum |x_i|,\\quad \\|x\\|_2 = \\sqrt{\\sum x_i^2},\\quad \\|x\\|_\\infty = \\max |x_i|',
+      },
+      {
+        heading: 'Tích vô hướng, Góc và Hình chiếu lên một véc tơ (Bài 7 & 8)',
+        body: 'Tích vô hướng uᵀv = ∑uᵢvᵢ liên hệ đại số với góc hình học θ qua uᵀv = ‖u‖₂‖v‖₂cosθ; hai véc tơ khác 0 vuông góc khi và chỉ khi uᵀv = 0. Khi bật lớp "Hiện hình chiếu lên u" trên mô phỏng, đoạn chiếu thể hiện thành phần của v nằm dọc theo phương u, với hệ số tỉ lệ (uᵀv)/(uᵀu). Ví dụ: với u = (2, 0, 0)ᵀ và v = (1, 1, 0)ᵀ, ta có uᵀv = 2, ‖u‖₂ = 2, ‖v‖₂ = √2 nên cosθ = 2/(2√2) = √2/2 (θ = 45°), và proj_u(v) = (2/4)(2, 0, 0)ᵀ = (1, 0, 0)ᵀ. Lưu ý: khi mẫu thức tính hình chiếu phải dùng uᵀu = ‖u‖₂² (không quên bình phương độ dài của u).',
+        latex: '\\cos\\theta = \\frac{u^Tv}{\\|u\\|_2\\|v\\|_2}, \\qquad \\operatorname{proj}_u(v) = \\frac{u^Tv}{u^Tu}u',
+      },
+      {
+        heading: 'Độc lập tuyến tính, Cơ sở và Số chiều (Bài 5)',
+        body: 'Hệ {v₁, …, vₖ} độc lập tuyến tính khi phương trình c₁v₁ + ⋯ + cₖvₖ = 0 chỉ có duy nhất nghiệm tầm thường c₁ = ⋯ = cₖ = 0; một hệ vừa độc lập tuyến tính vừa sinh ra không gian con V là một cơ sở, và số véc tơ trong cơ sở gọi là dim V. Trong mô phỏng, kéo hệ số c₁, c₂ quét toàn bộ mặt phẳng khi u, v độc lập tuyến tính (dim = 2), nhưng chọn preset "Phụ thuộc (dim=1)" sẽ thấy mặt phẳng co thành một đường thẳng. Ví dụ: với u = (1.8, 0.9, 0.9)ᵀ và v = (−1.2, −0.6, −0.6)ᵀ, ta có v = (−2/3)u nên {u, v} phụ thuộc tuyến tính và dim span{u, v} = 1 (không tồn tại trục vuông góc duy nhất u × v = 0). Sai lầm thường gặp: thấy 2 véc tơ khác 0 là vội kết luận chúng sinh ra một mặt phẳng mà chưa kiểm tra xem có cùng phương không.',
+        latex: 'c_1v_1 + \\cdots + c_kv_k = 0 \\implies c_1 = \\cdots = c_k = 0',
       },
     ],
     intuition: 'Bật "Hiện trục N(Aᵀ)" rồi xoay góc nhìn 3D: mũi tên đỏ luôn vuông góc tuyệt đối với toàn bộ mặt phẳng xanh nhạt C(A) = span{u, v}.',
@@ -299,6 +432,57 @@ export const MODULES: ModuleDef[] = [
       correctId: 'a',
       explanation: 'Ta có n = 5, m = 3, r = 2 nên dim N(A) = n − r = 5 − 2 = 3 và dim N(Aᵀ) = m − r = 3 − 2 = 1.',
     },
+    workedExamples: [
+      {
+        id: 'la-vectors-ex1',
+        problemStatement: 'Trong ℝ³, cho u = (1, 2, 2)ᵀ và v = (2, 2, 1)ᵀ. Hãy tính ba chuẩn ‖u‖₁, ‖u‖₂, ‖u‖∞, cos góc θ giữa u và v, và hình chiếu proj_u(v).',
+        steps: [
+          {
+            label: 'Bước 1: Tính 3 chuẩn của véc tơ u',
+            content: 'Áp dụng trực tiếp định nghĩa chuẩn Manhattan, Euclid và cực đại lên tọa độ (1, 2, 2)ᵀ.',
+            latex: '\\|u\\|_1 = |1|+|2|+|2| = 5, \\quad \\|u\\|_2 = \\sqrt{1+4+4} = 3, \\quad \\|u\\|_\\infty = 2',
+          },
+          {
+            label: 'Bước 2: Tính tích vô hướng uᵀv và cos θ',
+            content: 'Tương tự ‖v‖₂ = √(4 + 4 + 1) = 3 và uᵀv = 1·2 + 2·2 + 2·1 = 8.',
+            latex: '\\cos\\theta = \\frac{u^Tv}{\\|u\\|_2\\|v\\|_2} = \\frac{8}{3\\cdot 3} = \\frac{8}{9} \\implies \\theta \\approx 27.3^\\circ',
+          },
+          {
+            label: 'Bước 3: Tính hình chiếu trực giao proj_u(v)',
+            content: 'Chia uᵀv cho bình phương độ dài uᵀu = ‖u‖₂² = 9 rồi nhân với u.',
+            latex: '\\operatorname{proj}_u(v) = \\frac{8}{9}\\begin{pmatrix}1\\\\2\\\\2\\end{pmatrix} = \\begin{pmatrix}8/9\\\\16/9\\\\16/9\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: '‖u‖₁ = 5, ‖u‖₂ = 3, ‖u‖∞ = 2; θ = arccos(8/9) ≈ 27.3°; proj_u(v) = (8/9, 16/9, 16/9)ᵀ.',
+      },
+      {
+        id: 'la-vectors-ex2',
+        problemStatement: 'Tìm cơ sở và số chiều của 4 không gian con cơ bản C(A), C(Aᵀ), N(A), N(Aᵀ) đối với A = [1 2 0; 0 0 1; 1 2 1].',
+        steps: [
+          {
+            label: 'Bước 1: Khử Gauss đưa A về bậc thang U',
+            content: 'Thực hiện h₃ ← h₃ − h₁ − h₂ thu được hàng 3 toàn 0, suy ra hạng r(A) = 2.',
+            latex: 'U = \\begin{pmatrix} 1 & 2 & 0 \\\\ 0 & 0 & 1 \\\\ 0 & 0 & 0 \\end{pmatrix}, \\qquad r = 2',
+          },
+          {
+            label: 'Bước 2: Cơ sở của C(A) và C(Aᵀ)',
+            content: 'Cơ sở C(A) lấy cột trụ 1, 3 của A gốc; cơ sở C(Aᵀ) lấy hai hàng khác 0 của U.',
+            latex: 'C(A): \\left\\{(1,0,1)^T, (0,1,1)^T\\right\\}, \\qquad C(A^T): \\left\\{(1,2,0)^T, (0,0,1)^T\\right\\}',
+          },
+          {
+            label: 'Bước 3: Cơ sở của N(A) (dim = 3 − 2 = 1)',
+            content: 'Giải Ux = 0: x₃ = 0, đặt x₂ = 1 ⇒ x₁ = −2.',
+            latex: 'N(A): \\left\\{(-2, 1, 0)^T\\right\\}',
+          },
+          {
+            label: 'Bước 4: Cơ sở của N(Aᵀ) (dim = 3 − 2 = 1)',
+            content: 'Giải Aᵀy = 0 gồm y₁ + y₃ = 0 và y₂ + y₃ = 0; đặt y₃ = 1 ⇒ y₁ = y₂ = −1 (kiểm tra yᵀA = 0).',
+            latex: 'N(A^T): \\left\\{(-1, -1, 1)^T\\right\\}',
+          },
+        ],
+        finalAnswer: 'dim C(A) = dim C(Aᵀ) = 2; dim N(A) = dim N(Aᵀ) = 1 với các cơ sở như trên.',
+      },
+    ],
   },
   {
     id: 'la-orthogonal',
@@ -359,12 +543,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Công thức Gram–Schmidt (Bài 8)',
-        body: 'Từ hệ độc lập tuyến tính {v₁, v₂, v₃}, giữ nguyên u₁ = v₁, lấy v₂ trừ đi hình chiếu lên u₁ được u₂, rồi lấy v₃ trừ đi tổng hai hình chiếu lên u₁ và u₂ được u₃. Sau cùng chuẩn hóa wᵢ = uᵢ/‖uᵢ‖ để thu được hệ trực chuẩn.',
+        body: 'Quá trình Gram–Schmidt chuyển một cơ sở xiên {v₁, …, vₖ} thành cơ sở trực giao {u₁, …, uₖ} bằng cách giữ nguyên véc tơ đầu u₁ = v₁ và ở mỗi bước j trừ đi hình chiếu trực giao của vⱼ lên tất cả các u₁, …, uⱼ₋₁ đã dựng trước đó, giữ nguyên không gian con sinh ra. Trên mô phỏng, phát hoạt ảnh t từ 0 → 1 để thấy các véc tơ gốc mờ bị cắt bỏ thành phần chồng lấn và khóa vuông góc 90° từng đôi một. Ví dụ (đúng dữ liệu mặc định slide Bài 8): với v₁ = (1, −1, 2)ᵀ, v₂ = (2, −1, 1)ᵀ, đặt u₁ = v₁ thì u₁ᵀu₁ = 6, u₁ᵀv₂ = 2 + 1 + 2 = 5, suy ra u₂ = (2, −1, 1)ᵀ − (5/6)(1, −1, 2)ᵀ = (1/6)(7, −1, −4)ᵀ (kiểm tra: u₁ᵀu₂ = (7 + 1 − 8)/6 = 0). Sai lầm phổ biến: chiếu v₃ lên v₁, v₂ gốc thay vì chiếu lên u₁, u₂ đã trực giao.',
         latex: 'u_3 = v_3 - \\frac{u_1^Tv_3}{u_1^Tu_1}u_1 - \\frac{u_2^Tv_3}{u_2^Tu_2}u_2',
       },
       {
         heading: 'Ma trận trực giao Q',
-        body: 'Ma trận vuông có các cột là hệ trực chuẩn được gọi là ma trận trực giao Q, thỏa mãn QᵀQ = I hay Qᵀ = Q⁻¹. Các ví dụ quan trọng trong slide: ma trận quay góc θ và đối xứng trục Q = I − 2uuᵀ (‖u‖ = 1).',
+        body: 'Ma trận vuông Q có các cột lập thành một hệ trực chuẩn gọi là ma trận trực giao, đặc trưng bởi đẳng thức QᵀQ = I hay Qᵀ = Q⁻¹. Về hình học, phép nhân với Q luôn bảo toàn độ dài và góc giữa mọi cặp véc tơ vì ‖Qx‖₂² = xᵀQᵀQx = xᵀx = ‖x‖₂², nên Q chỉ có thể là phép quay hoặc kết hợp quay với đối xứng (chọn preset "Ví dụ Bài 8" khi bật chuẩn hóa sẽ thu được 3 cột của Q). Ví dụ: ma trận quay 90° trong mặt phẳng Q = [0 −1; 1 0] thỏa QᵀQ = [0 1; −1 0][0 −1; 1 0] = I nên Q⁻¹ = Qᵀ mà không cần khử Gauss. Lưu ý: ma trận chỉ có các cột vuông góc nhưng độ dài khác 1 KHÔNG phải ma trận trực giao.',
+        latex: 'Q^TQ = I \\iff Q^T = Q^{-1}, \\qquad \\|Qx\\|_2 = \\|x\\|_2',
+      },
+      {
+        heading: 'Chuẩn hóa thành cơ sở trực chuẩn & Phân tích QR (Bài 8)',
+        body: 'Sau khi có hệ trực giao {uᵢ}, chia từng véc tơ cho chuẩn Euclid wᵢ = uᵢ/‖uᵢ‖₂ ta được hệ trực chuẩn {wᵢ}; xếp các wᵢ làm cột của Q cho phép viết A = QR với R tam giác trên có các phần tử đường chéo dương. Bật/tắt tùy chọn "Chuẩn hóa về độ dài 1" trên mô phỏng để so sánh trực tiếp độ dài giữ nguyên (preset "Chỉ trực giao") với độ dài quy về mặt cầu đơn vị. Ví dụ tiếp nối Bài 8: từ u₁ = (1, −1, 2)ᵀ có ‖u₁‖₂ = √6 nên w₁ = (1/√6)(1, −1, 2)ᵀ; từ u₂ = (1/6)(7, −1, −4)ᵀ có ‖u₂‖₂ = √66/6 nên w₂ = (1/√66)(7, −1, −4)ᵀ; và với v₃ = (1, 1, 1)ᵀ ta tính được u₃ = (5/11)(1, 3, 1)ᵀ (kiểm tra u₁ᵀu₃ = (5/11)(1−3+2) = 0, u₂ᵀu₃ = (5/66)(7−3−4) = 0). Lưu ý: đừng chuẩn hóa quá sớm trước khi kết thúc các phép trừ nếu muốn giữ phân số gọn dễ tính tay.',
+        latex: 'w_i = \\frac{u_i}{\\|u_i\\|_2}, \\qquad A = QR',
+      },
+      {
+        heading: 'Ma trận đối xứng Householder Q = I − 2uuᵀ (Bài 8)',
+        body: 'Với bất kỳ véc tơ đơn vị u (‖u‖₂ = 1), ma trận phản xạ Householder Q = I − 2uuᵀ vừa đối xứng (Qᵀ = Q) vừa trực giao (Q² = I), đóng vai trò quan trọng trong tính toán QR ổn định số. Về hình học, Q giữ nguyên mọi véc tơ nằm trong siêu phẳng vuông góc với u (vì uᵀx = 0 ⇒ Qx = x) và lật ngược đúng thành phần song song với u (Qu = u − 2u = −u). Ví dụ: chọn u = (1, 0, 0)ᵀ ta được Q = I − 2uuᵀ = diag(−1, 1, 1) phản xạ qua mặt phẳng Oyz; kiểm tra Q² = (I − 2uuᵀ)² = I − 4uuᵀ + 4u(uᵀu)uᵀ = I. Sai lầm hay gặp: quên chuẩn hóa u về độ dài 1 trước khi thế vào công thức I − 2uuᵀ (khi đó phải dùng I − 2uuᵀ/(uᵀu)).',
+        latex: 'Q = I - 2uu^T \\quad (\\|u\\|_2 = 1) \\implies Q^T = Q = Q^{-1}',
       },
     ],
     intuition: 'Bấm phát hoạt ảnh từ t = 0 → 1 để xem 3 véc tơ xiên (v₁, v₂, v₃) từ từ trượt dọc đường đứt nét loại bỏ thành phần chồng lấn và khóa vuông góc 90° với nhau.',
@@ -380,6 +575,57 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Các cột của Q lập thành hệ trực chuẩn nên mọi cặp cột khác nhau có tích vô hướng 0 và mỗi cột có độ dài 1, suy ra QᵀQ = I hay Qᵀ = Q⁻¹.',
     },
+    workedExamples: [
+      {
+        id: 'la-orthogonal-ex1',
+        problemStatement: 'Trực giao hóa rồi trực chuẩn hóa cơ sở (ví dụ mặc định slide Bài 8): v₁ = (1, −1, 2)ᵀ, v₂ = (2, −1, 1)ᵀ, v₃ = (1, 1, 1)ᵀ.',
+        steps: [
+          {
+            label: 'Bước 1: Giữ nguyên véc tơ đầu u₁ = v₁',
+            content: 'Tính sẵn u₁ᵀu₁ để dùng lại ở các bước sau.',
+            latex: 'u_1 = (1, -1, 2)^T, \\qquad u_1^Tu_1 = 1 + 1 + 4 = 6',
+          },
+          {
+            label: 'Bước 2: Trừ hình chiếu của v₂ lên u₁',
+            content: 'Có u₁ᵀv₂ = 2 + 1 + 2 = 5. Kiểm tra nhanh: u₁ᵀu₂ = (7 + 1 − 8)/6 = 0.',
+            latex: 'u_2 = v_2 - \\frac{5}{6}u_1 = \\frac{1}{6}(7, -1, -4)^T, \\qquad u_2^Tu_2 = \\frac{66}{36} = \\frac{11}{6}',
+          },
+          {
+            label: 'Bước 3: Trừ hình chiếu của v₃ lên u₁ và u₂',
+            content: 'Có u₁ᵀv₃ = 2 và u₂ᵀv₃ = (7 − 1 − 4)/6 = 1/3. Tổng hai hình chiếu là (1/3)(1, −1, 2)ᵀ + (1/33)(7, −1, −4)ᵀ = (6/11, −4/11, 6/11)ᵀ.',
+            latex: 'u_3 = (1,1,1)^T - \\frac{1}{11}(6, -4, 6)^T = \\frac{5}{11}(1, 3, 1)^T',
+          },
+          {
+            label: 'Bước 4: Chuẩn hóa thành hệ trực chuẩn {w₁, w₂, w₃}',
+            content: 'Chia từng uᵢ cho độ dài ‖u₁‖₂ = √6, ‖u₂‖₂ = √66/6, ‖u₃‖₂ = 5/√11.',
+            latex: 'w_1 = \\frac{1}{\\sqrt{6}}(1,-1,2)^T, \\; w_2 = \\frac{1}{\\sqrt{66}}(7,-1,-4)^T, \\; w_3 = \\frac{1}{\\sqrt{11}}(1,3,1)^T',
+          },
+        ],
+        finalAnswer: 'Hệ trực chuẩn {w₁, w₂, w₃} lập thành 3 cột của ma trận trực giao Q thỏa QᵀQ = I₃.',
+      },
+      {
+        id: 'la-orthogonal-ex2',
+        problemStatement: 'Lập ma trận phản xạ Householder Q = I − 2uuᵀ trong ℝ² để phản xạ a = (3, 4)ᵀ về cùng phương e₁ (tức Qa = (5, 0)ᵀ).',
+        steps: [
+          {
+            label: 'Bước 1: Dựng véc tơ pháp tuyến phản xạ v = a − b',
+            content: 'Ta có ‖a‖₂ = √(9 + 16) = 5 nên đích b = (5, 0)ᵀ.',
+            latex: 'v = a - b = (3, 4)^T - (5, 0)^T = (-2, 4)^T',
+          },
+          {
+            label: 'Bước 2: Chuẩn hóa u = v/‖v‖₂',
+            content: 'Tính ‖v‖₂ = √(4 + 16) = 2√5 rồi chia v cho độ dài của nó.',
+            latex: 'u = \\frac{1}{\\sqrt{5}}\\begin{pmatrix}-1\\\\2\\end{pmatrix}, \\qquad uu^T = \\frac{1}{5}\\begin{pmatrix}1 & -2\\\\-2 & 4\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Lập Q = I − 2uuᵀ và kiểm chứng',
+            content: 'Thực hiện phép trừ ma trận rồi thử lại Qa và QᵀQ = I.',
+            latex: 'Q = \\begin{pmatrix}1 & 0\\\\0 & 1\\end{pmatrix} - \\frac{2}{5}\\begin{pmatrix}1 & -2\\\\-2 & 4\\end{pmatrix} = \\frac{1}{5}\\begin{pmatrix}3 & 4\\\\4 & -3\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'Q = (1/5)[3 4; 4 −3], thỏa Qᵀ = Q = Q⁻¹ và Qa = (5, 0)ᵀ.',
+      },
+    ],
   },
   {
     id: 'la-least-squares',
@@ -430,12 +676,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Phương trình chuẩn & Ma trận chiếu (Bài 9)',
-        body: 'Để ‖b − p‖ nhỏ nhất, sai số e = b − p phải vuông góc với mọi cột của A, tức Aᵀ(b − A x̂) = 0 ⇔ AᵀA x̂ = Aᵀb. Khi AᵀA khả nghịch, ma trận chiếu P = A(AᵀA)⁻¹Aᵀ có tính chất đối xứng và lũy đẳng: Pᵀ = P = P².',
+        body: 'Khi hệ Ax = b vô nghiệm (b ∉ C(A)), bài toán bình phương tối thiểu tìm x̂ để cực tiểu hóa sai số Euclid ‖b − Ax‖₂; điều kiện hình học tương đương là véc tơ sai số e = b − p vuông góc với toàn bộ không gian cột C(A), dẫn tới hệ phương trình chuẩn AᵀAx̂ = Aᵀb. Trong chế độ "Chiếu lên C(A)" của mô phỏng, đoạn màu cam e = b − p luôn hạ vuông góc xuống mặt phẳng xanh dù bạn kéo b₁, b₂, b₃ đi bất cứ đâu. Ví dụ: chiếu b = (1, 2, 2)ᵀ lên mặt phẳng Oxy có A = [1 0; 0 1; 0 0]; vì AᵀA = I₂ và Aᵀb = (1, 2)ᵀ nên x̂ = (1, 2)ᵀ, p = (1, 2, 0)ᵀ và e = (0, 0, 2)ᵀ (kiểm tra Aᵀe = (0, 0)ᵀ). Lưu ý: không được tách (AᵀA)⁻¹ thành A⁻¹(Aᵀ)⁻¹ vì ma trận A chữ nhật không có nghịch đảo.',
         latex: 'P = A(A^TA)^{-1}A^T, \\qquad P^T = P = P^2',
       },
       {
         heading: 'Khớp đường thẳng & Parabol (Slide 7–8)',
-        body: 'Với các điểm (−1,−3), (0,8), (2,2), lập ma trận A có cột [1, t] để tìm đường thẳng b = C + Dt. Tương tự với 4 điểm (−1,1), (0,4), (1,1), (2,8), thêm cột t² để tìm parabol b = C + Dt + Et².',
+        body: 'Để khớp một mô hình tuyến tính theo tham số b = C + Dt (hoặc parabol b = C + Dt + Et²) qua m điểm dữ liệu (tᵢ, bᵢ) thường không thẳng hàng, ta lập hệ quá xác định Ax = b với cột 1 toàn số 1, cột 2 chứa tᵢ (và cột 3 chứa tᵢ² nếu khớp parabol) rồi giải AᵀAx̂ = Aᵀb. Trên mô phỏng, chuyển "Chế độ minh họa" sang Đường thẳng hoặc Parabol để thấy tổng bình phương các đoạn đứng màu cam đạt giá trị nhỏ nhất. Ví dụ với đúng 3 điểm slide 7: (−1, −3), (0, 8), (2, 2) cho A = [1 −1; 1 0; 1 2] và b = (−3, 8, 2)ᵀ; ta tính AᵀA = [3 1; 1 5] (det = 14) và Aᵀb = (7, 7)ᵀ, suy ra x̂ = (2, 1)ᵀ tức đường thẳng hồi quy y = 2 + t (thử lại: 3·2+1=7, 1·2+5=7). Sai lầm thường gặp: nhầm biến độc lập t với biến phụ thuộc b khi xếp ma trận A.',
+        latex: 'A = \\begin{pmatrix}1 & t_1\\\\ \\vdots & \\vdots\\\\ 1 & t_m\\end{pmatrix}, \\qquad \\hat{x} = \\begin{pmatrix}C\\\\ D\\end{pmatrix}',
+      },
+      {
+        heading: 'Định lí Pythagore & Vì sao hình chiếu trực giao ngắn nhất (Bài 9)',
+        body: 'Nếu e = b − p vuông góc với C(A) thì với mọi véc tơ q khác trong C(A), hai cạnh e và (p − q) tạo tam giác vuông nên ‖b − q‖₂² = ‖e‖₂² + ‖p − q‖₂² > ‖e‖₂². Điều này chứng minh hình chiếu trực giao p là điểm duy nhất trên mặt phẳng C(A) gần đầu mút b nhất — đúng với trực giác ở mô hình "bẫy sai lầm" (chiếu xiên luôn kéo dài đoạn sai số). Ví dụ: với b = (1, 2, 2)ᵀ và p = (1, 2, 0)ᵀ ta có ‖b − p‖₂² = 4; nếu chọn một điểm lệch q = (2, 2, 0)ᵀ ∈ Oxy thì ‖b − q‖₂² = (−1)² + 0² + 2² = 5 > 4. Lưu ý: cực tiểu hóa ‖b − Ax‖₂ tương đương cực tiểu hóa ‖b − Ax‖₂² (vì hàm bình phương đồng biến trên [0, ∞)).',
+        latex: '\\|b - q\\|_2^2 = \\|b - p\\|_2^2 + \\|p - q\\|_2^2 \\ge \\|b - p\\|_2^2',
+      },
+      {
+        heading: 'Nghiệm chính xác b ∈ C(A) & Tính lũy đẳng của P (Bài 9)',
+        body: 'Ma trận chiếu trực giao P = A(AᵀA)⁻¹Aᵀ thỏa Pᵀ = P (đối xứng) và P² = P (lũy đẳng: chiếu thêm lần nữa lên cùng không gian con vẫn giữ nguyên kết quả). Trong mô phỏng, chọn preset "b ∈ C(A) (e = 0)" để thấy khi b nằm sẵn trong mặt phẳng xanh thì hình chiếu p trùng khít lên b và đoạn sai số cam biến mất. Ví dụ: với A = (1, 1, 0)ᵀ có AᵀA = 2, ta có P = (1/2)[1 1 0; 1 1 0; 0 0 0]; nhân lại P² = (1/4)[2 2 0; 2 2 0; 0 0 0] = P, đồng thời nếu b = (2, 2, 0)ᵀ ∈ C(A) thì Pb = (2, 2, 0)ᵀ = b. Sai lầm phổ biến: tưởng rằng P khả nghịch — thực tế P chỉ khả nghịch khi C(A) = ℝᵐ (lúc đó P = I), còn khi chiếu xuống mặt phẳng hay đường thẳng thì det(P) = 0.',
+        latex: 'b \\in C(A) \\implies Pb = b,\\; e = 0',
       },
     ],
     intuition: 'Ở chế độ "Chiếu lên C(A)", kéo b rồi xoay camera: đoạn sai số màu cam e = b − p luôn tạo đúng góc vuông tại chân hình chiếu p trên mặt phẳng xanh.',
@@ -464,6 +721,57 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Sai số tăng thêm',
         recommendedParams: { lsMode: 0, bx: -2.0, by: 0.0, bz: -2.0 },
         recommendedCamera: 'default',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'la-least-squares-ex1',
+        problemStatement: 'Tìm đường thẳng bình phương tối thiểu y = C + Dt khớp 3 điểm (−1, −3), (0, 8), (2, 2) (ví dụ slide 7 Bài 9) và tính véc tơ sai số e.',
+        steps: [
+          {
+            label: 'Bước 1: Lập ma trận hệ quá xác định Ax = b',
+            content: 'Cột 1 gồm toàn số 1 (ứng với hệ số C), cột 2 chứa hoành độ tᵢ (ứng với D), véc tơ b chứa tung độ bᵢ.',
+            latex: 'A = \\begin{pmatrix}1 & -1\\\\1 & 0\\\\1 & 2\\end{pmatrix}, \\qquad b = \\begin{pmatrix}-3\\\\8\\\\2\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 2: Lập phương trình chuẩn AᵀAx̂ = Aᵀb',
+            content: 'Nhân trái cả hai vế với Aᵀ để thu được hệ vuông 2 × 2 luôn có nghiệm.',
+            latex: 'A^TA = \\begin{pmatrix}3 & 1\\\\1 & 5\\end{pmatrix}, \\qquad A^Tb = \\begin{pmatrix}7\\\\7\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Giải hệ tìm x̂ = (C, D)ᵀ',
+            content: 'Giải 3C + D = 7 và C + 5D = 7: nhân 3 phương trình hai trừ phương trình một được 14D = 14 ⇒ D = 1, thế lại C = 2.',
+            latex: '\\hat{x} = \\begin{pmatrix}2\\\\1\\end{pmatrix} \\implies y = 2 + t',
+          },
+          {
+            label: 'Bước 4: Tính hình chiếu p = Ax̂ và sai số e = b − p',
+            content: 'Kiểm tra trực giao Aᵀe = (−4 + 6 − 2, 4 + 0 − 4)ᵀ = (0, 0)ᵀ.',
+            latex: 'p = \\begin{pmatrix}1\\\\2\\\\4\\end{pmatrix}, \\quad e = b - p = \\begin{pmatrix}-4\\\\6\\\\-2\\end{pmatrix}, \\quad \\|e\\|_2^2 = 56',
+          },
+        ],
+        finalAnswer: 'Đường thẳng gần nhất là y = 2 + t, với bình phương sai số nhỏ nhất ‖e‖₂² = 56.',
+      },
+      {
+        id: 'la-least-squares-ex2',
+        problemStatement: 'Lập ma trận chiếu trực giao P lên đường thẳng sinh bởi a = (1, 2, 2)ᵀ và tính hình chiếu p cùng khoảng cách từ b = (3, 0, 3)ᵀ đến đường thẳng đó.',
+        steps: [
+          {
+            label: 'Bước 1: Tính P = a(aᵀa)⁻¹aᵀ',
+            content: 'Vì aᵀa = 1² + 2² + 2² = 9, ma trận chiếu có cấp 3 × 3 đối xứng và lũy đẳng (P² = P).',
+            latex: 'P = \\frac{1}{9}\\begin{pmatrix}1\\\\2\\\\2\\end{pmatrix}\\begin{pmatrix}1 & 2 & 2\\end{pmatrix} = \\frac{1}{9}\\begin{pmatrix}1 & 2 & 2\\\\2 & 4 & 4\\\\2 & 4 & 4\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 2: Tính hình chiếu p = Pb',
+            content: 'Có aᵀb = 3·1 + 0·2 + 3·2 = 9 nên hệ số chiếu là aᵀb / aᵀa = 1.',
+            latex: 'p = \\frac{a^Tb}{a^Ta}a = 1\\cdot(1, 2, 2)^T = (1, 2, 2)^T',
+          },
+          {
+            label: 'Bước 3: Tính véc tơ sai số e và khoảng cách ‖e‖₂',
+            content: 'Kiểm tra e ⊥ a: 1·2 + 2·(−2) + 2·1 = 0.',
+            latex: 'e = b - p = (2, -2, 1)^T \\implies \\|e\\|_2 = \\sqrt{4 + 4 + 1} = 3',
+          },
+        ],
+        finalAnswer: 'Hình chiếu p = (1, 2, 2)ᵀ, véc tơ sai số e = (2, −2, 1)ᵀ và khoảng cách bằng 3.',
       },
     ],
   },
@@ -519,12 +827,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Chéo hóa S⁻¹AS = Λ & Lũy thừa Aᵏ (Bài 10)',
-        body: 'Nếu ma trận vuông cấp n có đủ n véc tơ riêng độc lập tuyến tính thì S⁻¹AS = Λ với S = [v₁ … vₙ], suy ra Aᵏ = SΛᵏS⁻¹ giúp tính nhanh A²⁰²⁰. Luôn nhớ Tr(A) = ∑λᵢ và det A = ∏λᵢ.',
+        body: 'Một véc tơ v ≠ 0 là véc tơ riêng ứng với giá trị riêng λ nếu Av = λv (tức hướng của v không bị quay dưới tác dụng của A, chỉ co giãn λ lần). Khi ma trận vuông cấp n có đủ n véc tơ riêng độc lập tuyến tính xếp làm cột của S, ta chéo hóa được A = SΛS⁻¹ nên tính lũy thừa rất nhanh Aᵏ = SΛᵏS⁻¹; đồng thời luôn có Tr(A) = ∑λᵢ và det(A) = ∏λᵢ. Trên mô phỏng, 3 mũi tên đỏ, xanh lá, xanh dương là 3 trục riêng nằm thẳng dọc bán trục chính của elipxoit ảnh. Ví dụ: A = [3 1; 0 2] có λ₁ = 3 (v₁ = (1, 0)ᵀ), λ₂ = 2 (v₂ = (1, −1)ᵀ), S = [1 1; 0 −1] (S⁻¹ = S); kiểm tra k = 2: S·diag(9, 4)·S = [9 5; 0 4] đúng bằng A². Sai lầm thường gặp: nhầm thứ tự cột trong S và vị trí λᵢ tương ứng trên đường chéo Λ.',
         latex: 'A^k = S\\Lambda^k S^{-1}, \\qquad f(A)v = f(\\lambda)v',
       },
       {
         heading: '4 điều kiện tương đương ma trận XĐ dương (Bài 11)',
-        body: 'Với A = Aᵀ: (1) xᵀAx > 0 ∀x ≠ 0; (2) mọi λᵢ > 0; (3) mọi trụ Gauss > 0; (4) mọi định thức con chính cấp 1..n đều dương (Sylvester). Khi đó A có phân tích Cholesky A = LLᵀ.',
+        body: 'Ma trận đối xứng thực A = Aᵀ gọi là xác định dương nếu xᵀAx > 0 với mọi x ≠ 0; điều này tương đương với (i) mọi λᵢ > 0, (ii) mọi trụ khử Gauss > 0, và (iii) tiêu chuẩn Sylvester: mọi định thức con chính góc trên trái Δ₁, …, Δₙ đều dương (lúc đó có phân tích Cholesky A = LLᵀ). Trong chế độ "Dạng toàn phương xᵀAx" trên mô phỏng, preset "Chảo (XĐ dương)" có bề mặt hướng lên hoàn toàn trên gốc tọa độ. Ví dụ: A = [2 1; 1 2] có Δ₁ = 2 > 0 và Δ₂ = 4 − 1 = 3 > 0 nên xác định dương (λ₁ = 3, λ₂ = 1). Lưu ý (đúng câu quiz): det(A) > 0 KHÔNG đủ để kết luận xác định dương — phản ví dụ B = diag(−1, −2, 3) có det(B) = 6 > 0 nhưng Δ₁ = −1 < 0 nên không xác định dương.',
+        latex: '\\Delta_k > 0\\; (\\forall k = 1,\\dots,n) \\iff \\lambda_i > 0\\; (\\forall i) \\iff x^TAx > 0\\; (\\forall x \\neq 0)',
+      },
+      {
+        heading: 'Phân tích phổ A = QΛQᵀ & Elipxoit trục chính (Bài 10 & 11)',
+        body: 'Định lí phổ khẳng định mọi ma trận đối xứng thực A = Aᵀ đều có mọi giá trị riêng là số thực, các véc tơ riêng ứng với hai giá trị riêng khác nhau luôn vuông góc, do đó luôn chéo hóa được bằng ma trận trực giao Q: A = QΛQᵀ. Về hình học ở chế độ "Elipxoit (A=QΛQᵀ)", biến đổi phổ không làm xiên góc giữa 3 bán trục chính mà luôn giữ chúng vuông góc 90° trong không gian 3D. Ví dụ: A = [2 1; 1 2] có λ₁ = 3 với v₁ = (1/√2)(1, 1)ᵀ và λ₂ = 1 với v₂ = (1/√2)(1, −1)ᵀ; kiểm tra Av₁ = 3v₁, Av₂ = v₂ và v₁ᵀv₂ = 0. Sai lầm hay gặp: quên chuẩn hóa các véc tơ riêng về độ dài 1 trước khi xếp vào Q (nếu quên chuẩn hóa thì Q⁻¹ ≠ Qᵀ).',
+        latex: 'A = A^T \\implies A = Q\\Lambda Q^T = \\sum_{i=1}^n \\lambda_i q_i q_i^T',
+      },
+      {
+        heading: 'Hình dạng mặt dạng toàn phương f(x,y) = xᵀAx (Bài 11)',
+        body: 'Dạng toàn phương hai biến f(x, y) = a₁₁x² + 2a₁₂xy + a₂₂y² được viết gọn thành xᵀAx với A đối xứng; dấu của các giá trị riêng quyết định hình dáng hình học của đồ thị z = f(x, y) gần gốc tọa độ. Chuyển sang chế độ "Dạng toàn phương xᵀAx" trên mô phỏng để đối chiếu ba preset: cả hai λ > 0 tạo hình chảo (cực tiểu), cả hai λ < 0 tạo vòm ngược (cực đại), còn trái dấu tạo mặt yên ngựa (không xác định). Ví dụ: preset "Yên ngựa (Không XĐ)" có A = [0.9 0.2; 0.2 −0.9], suy ra Δ₁ = 0.9 > 0 nhưng Δ₂ = −0.81 − 0.04 = −0.85 < 0 nên hai giá trị riêng trái dấu, mặt vừa cong lên vừa cong xuống tại (0, 0). Lưu ý: số hạng chéo 2a₁₂xy khi đưa vào ma trận A phải chia đôi thành a₁₂ = a₂₁.',
+        latex: 'f(x,y) = a_{11}x^2 + 2a_{12}xy + a_{22}y^2 = \\begin{pmatrix}x & y\\end{pmatrix}\\begin{pmatrix}a_{11} & a_{12}\\\\ a_{12} & a_{22}\\end{pmatrix}\\begin{pmatrix}x\\\\ y\\end{pmatrix}',
       },
     ],
     intuition: 'Chuyển sang chế độ "Dạng toàn phương xᵀAx": xác định dương tạo lòng chảo hướng lên trên, xác định âm tạo vòm úp xuống, còn trái dấu tạo mặt yên ngựa.',
@@ -540,6 +859,52 @@ export const MODULES: ModuleDef[] = [
       correctId: 'c',
       explanation: 'det(A) > 0 chỉ là điều kiện cần (ví dụ hai giá trị riêng âm và một giá trị riêng dương vẫn có det(A) > 0 nhưng không xác định dương).',
     },
+    workedExamples: [
+      {
+        id: 'la-eigen-ex1',
+        problemStatement: 'Chéo hóa trực giao ma trận đối xứng A = [2 1; 1 2] thành A = QΛQᵀ rồi tính nhanh A⁴.',
+        steps: [
+          {
+            label: 'Bước 1: Tìm giá trị riêng từ det(A − λI) = 0',
+            content: 'Giải phương trình đặc trưng bậc 2 của A.',
+            latex: '(2 - \\lambda)^2 - 1 = \\lambda^2 - 4\\lambda + 3 = 0 \\implies \\lambda_1 = 3,\\; \\lambda_2 = 1',
+          },
+          {
+            label: 'Bước 2: Tìm và chuẩn hóa véc tơ riêng',
+            content: 'Với λ₁ = 3: −x + y = 0 ⇒ v₁ = (1, 1)ᵀ. Với λ₂ = 1: x + y = 0 ⇒ v₂ = (1, −1)ᵀ. Hai véc tơ tự động vuông góc vì A đối xứng.',
+            latex: 'q_1 = \\frac{1}{\\sqrt{2}}\\begin{pmatrix}1\\\\1\\end{pmatrix}, \\qquad q_2 = \\frac{1}{\\sqrt{2}}\\begin{pmatrix}1\\\\-1\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Lập Q, Λ và tính A⁴ = QΛ⁴Qᵀ',
+            content: 'Vì Q đối xứng trực giao (Qᵀ = Q), nâng lũy thừa 4 trên đường chéo Λ cho 3⁴ = 81 và 1⁴ = 1.',
+            latex: 'A^4 = \\frac{1}{2}\\begin{pmatrix}1 & 1\\\\1 & -1\\end{pmatrix}\\begin{pmatrix}81 & 0\\\\0 & 1\\end{pmatrix}\\begin{pmatrix}1 & 1\\\\1 & -1\\end{pmatrix} = \\begin{pmatrix}41 & 40\\\\40 & 41\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'A = Q·diag(3, 1)·Qᵀ với Q = (1/√2)[1 1; 1 −1], và A⁴ = [41 40; 40 41].',
+      },
+      {
+        id: 'la-eigen-ex2',
+        problemStatement: 'Xét tính xác định dương của dạng toàn phương f(x, y) = 2x² − 4xy + 5y² bằng tiêu chuẩn Sylvester.',
+        steps: [
+          {
+            label: 'Bước 1: Viết ma trận đối xứng A',
+            content: 'Giữ nguyên các hệ số bình phương trên đường chéo chính và chia đôi hệ số chéo −4xy thành a₁₂ = a₂₁ = −2.',
+            latex: 'A = \\begin{pmatrix}2 & -2\\\\-2 & 5\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 2: Tính các định thức con chính góc trên trái',
+            content: 'Kiểm tra dấu của Δ₁ và Δ₂.',
+            latex: '\\Delta_1 = 2 > 0, \\qquad \\Delta_2 = \\det(A) = 2\\cdot 5 - (-2)^2 = 6 > 0',
+          },
+          {
+            label: 'Bước 3: Đối chiếu bằng dấu các giá trị riêng',
+            content: 'Phương trình đặc trưng λ² − 7λ + 6 = 0 cho λ₁ = 6 > 0 và λ₂ = 1 > 0, hoàn toàn khớp với tiêu chuẩn Sylvester.',
+            latex: '\\lambda_1 = 6 > 0, \\qquad \\lambda_2 = 1 > 0',
+          },
+        ],
+        finalAnswer: 'A xác định dương (mọi Δₖ > 0); đồ thị z = f(x, y) có dạng lòng chảo hướng lên với cực tiểu duy nhất tại (0, 0).',
+      },
+    ],
   },
   {
     id: 'la-svd',
@@ -585,12 +950,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Liên hệ SVD với 4 không gian con (Bài 12)',
-        body: 'Với A = UΣVᵀ hạng r: r cột đầu của V là cơ sở trực chuẩn của C(Aᵀ), n−r cột cuối của V sinh N(A); r cột đầu của U là cơ sở trực chuẩn của C(A), m−r cột cuối sinh N(Aᵀ). Các giá trị suy biến là σᵢ = √λᵢ với λᵢ > 0 là giá trị riêng của AᵀA (hay AAᵀ).',
+        body: 'Phân tích giá trị suy biến (SVD) viết mọi ma trận thực A cấp m × n thành A = UΣVᵀ, với U (m × m), V (n × n) trực giao và Σ (m × n) chứa các giá trị suy biến không âm σ₁ ≥ ⋯ ≥ σᵣ > 0 (trong đó σᵢ = √λᵢ(AᵀA)). Về hình học, r cột đầu của V là cơ sở trực chuẩn cho miền đầu vào có nghĩa C(Aᵀ), còn r cột đầu của U là các bán trục chính đầu ra C(A) (quan sát 3 mũi tên đỏ, xanh lá, xanh dương trên mô phỏng). Ví dụ: A = [3 0; 0 4; 0 0] có AᵀA = diag(9, 16) nên σ₁ = 4, σ₂ = 3; chuẩn phổ ‖A‖₂ = σ_max = 4 và chuẩn Frobenius ‖A‖_F = √(3² + 4²) = 5 = √(4² + 3²). Sai lầm phổ biến: nhầm giá trị suy biến σᵢ với giá trị riêng λᵢ của A (σᵢ luôn không âm và chỉ bằng |λᵢ| khi A đối xứng).',
         latex: '\\sigma_i = \\sqrt{\\lambda_i(A^TA)}, \\qquad \\|A\\|_F = \\sqrt{\\sum_{i,j} a_{ij}^2} = \\sqrt{\\sum \\sigma_i^2}',
       },
       {
         heading: 'Giả nghịch đảo Moore–Penrose A⁺ (Bài 14)',
-        body: 'Với Σ⁺ lấy nghịch đảo 1/σᵢ tại các σᵢ > 0 và giữ 0 tại các vị trí còn lại, ta có A⁺ = VΣ⁺Uᵀ. Đây là ma trận duy nhất thỏa mãn 4 điều kiện Penrose và nghiệm bình phương tối thiểu chuẩn nhỏ nhất là x⁺ = A⁺b.',
+        body: 'Ma trận giả nghịch đảo A⁺ = VΣ⁺Uᵀ (trong đó Σ⁺ chuyển vị Σ rồi lấy nghịch đảo 1/σᵢ tại các vị trí σᵢ > 0 và giữ 0 ở vị trí còn lại) là tổng quát duy nhất của ma trận nghịch đảo cho cả ma trận chữ nhật lẫn ma trận suy biến. Về hình học, A⁺ đảo ngược lần lượt ba bước SVD trên không gian ảnh C(A), đưa các hướng thuộc N(Aᵀ) về 0 nên cho nghiệm bình phương tối thiểu chuẩn nhỏ nhất x⁺ = A⁺b (xem các preset hạng r = 2 hoặc r = 1 trên mô phỏng khi có σᵢ = 0). Ví dụ: với A = [2 0; 0 0] ta có A⁺ = [0.5 0; 0 0] (thử lại AA⁺A = A, A⁺AA⁺ = A⁺), và với b = (6, 5)ᵀ thì x⁺ = A⁺b = (3, 0)ᵀ. Lưu ý: nghịch đảo thứ tự tích là VΣ⁺Uᵀ, tuyệt đối không viết nhầm thành UΣ⁺Vᵀ.',
+        latex: 'A^+ = V\\Sigma^+ U^T, \\qquad x^+ = A^+b',
+      },
+      {
+        heading: 'Ý nghĩa hình học 3 bước: Quay Vᵀ → Co giãn Σ → Quay U (Bài 12)',
+        body: 'Vì Vᵀ và U là ma trận trực giao còn Σ là ma trận đường chéo không âm, tác dụng của A lên mặt cầu đơn vị luôn tách thành đúng 3 chuyển động hình học tuần tự: (1) quay theo Vᵀ (giữ nguyên mặt cầu), (2) co giãn dọc các trục tọa độ theo σ₁, σ₂, σ₃ thành elipxoit, và (3) quay lần cuối theo U. Hãy kéo thanh trượt "Giai đoạn t" từ 0 → 1 → 2 → 3 trên mô phỏng: ở preset "Ép phẳng r = 2 (σ₃=0)", bước Σ ép hẳn mặt cầu thành một elip phẳng nằm trên Oxy trước khi U xoay nghiêng tấm elip đó. Ví dụ: với σ₁ = 2, σ₂ = 1.1, σ₃ = 0, mọi véc tơ đầu vào có thành phần thứ 3 khác 0 sau Vᵀ đều bị chiếu về 0 ở bước Σ nên ảnh chỉ là elip 2D bán trục (2, 1.1). Sai lầm thường gặp: hiểu nhầm bước quay đầu Vᵀ làm biến dạng mặt cầu — thực tế chỉ duy nhất Σ làm thay đổi độ dài.',
+        latex: '\\|V^Tx\\|_2 = \\|x\\|_2, \\qquad \\Sigma e_i = \\sigma_i e_i, \\qquad \\|Uy\\|_2 = \\|y\\|_2',
+      },
+      {
+        heading: 'Xấp xỉ hạng thấp Eckart–Young & Dạng hạng 1 (Bài 12 & 14)',
+        body: 'Khai triển ngoại tích A = ∑σᵢuᵢvᵢᵀ phân rã ma trận thành tổng r lớp hạng 1 xếp theo độ quan trọng giảm dần của σᵢ; theo định lí Eckart–Young, giữ lại k số hạng đầu cho xấp xỉ hạng k tốt nhất theo cả chuẩn phổ lẫn chuẩn Frobenius. Trên mô phỏng, khi hạ dần σ₃ (rồi σ₂) về 0 ở các preset hạng 2 và hạng 1, elipxoit co về elip rồi đoạn thẳng đơn — minh họa trực quan việc nén dữ liệu/ảnh mà giữ lại trục năng lượng lớn nhất. Ví dụ: A = [3 0; 0 4; 0 0] = 4(0,1,0)ᵀ(0,1) + 3(1,0,0)ᵀ(1,0); giữ lại k = 1 cho xấp xỉ tốt nhất A₁ = [0 0; 0 4; 0 0] với sai số phổ ‖A − A₁‖₂ = σ₂ = 3. Lưu ý: khi tính nhanh A⁺ cho ma trận hạng 1 A = σuvᵀ (‖u‖ = ‖v‖ = 1), dùng ngay A⁺ = (1/σ)vuᵀ.',
+        latex: 'A_k = \\sum_{i=1}^k \\sigma_i u_i v_i^T, \\qquad \\|A - A_k\\|_2 = \\sigma_{k+1}',
       },
     ],
     intuition: 'Bấm "Chạy 3 bước SVD": mặt cầu đơn vị lần lượt xoay theo Vᵀ (giữ nguyên hình cầu), co giãn dọc 3 trục tọa độ theo σ₁, σ₂, σ₃ thành elipxoit, rồi xoay lần cuối theo U.',
@@ -606,6 +982,57 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Vì U và V trực giao nên nghịch đảo thứ tự tích cho A⁺ = (Vᵀ)⁻¹ Σ⁺ U⁻¹ = VΣ⁺Uᵀ (Bài 14, trang 179).',
     },
+    workedExamples: [
+      {
+        id: 'la-svd-ex1',
+        problemStatement: 'Tìm phân tích SVD A = UΣVᵀ, chuẩn phổ ‖A‖₂ và chuẩn Frobenius ‖A‖_F của A = [3 2 2; 2 3 −2].',
+        steps: [
+          {
+            label: 'Bước 1: Tính AAᵀ (cỡ 2 × 2) để tìm σᵢ và U',
+            content: 'Dùng AAᵀ gọn hơn AᵀA (3 × 3). Giải phương trình đặc trưng (17 − λ)² − 64 = 0 được λ₁ = 25, λ₂ = 9.',
+            latex: 'AA^T = \\begin{pmatrix}17 & 8\\\\8 & 17\\end{pmatrix} \\implies \\sigma_1 = 5,\\; \\sigma_2 = 3',
+          },
+          {
+            label: 'Bước 2: Lập ma trận trực giao U (2 × 2)',
+            content: 'Tìm véc tơ riêng chuẩn hóa của AAᵀ ứng với λ₁ = 25 và λ₂ = 9.',
+            latex: 'u_1 = \\frac{1}{\\sqrt{2}}\\begin{pmatrix}1\\\\1\\end{pmatrix}, \\qquad u_2 = \\frac{1}{\\sqrt{2}}\\begin{pmatrix}1\\\\-1\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Tính v₁, v₂ = (1/σᵢ)Aᵀuᵢ và hoàn thiện v₃',
+            content: 'Bổ sung v₃ vuông góc với v₁, v₂ (qua tích có hướng) để đủ ma trận V trực giao 3 × 3.',
+            latex: 'v_1 = \\frac{1}{\\sqrt{2}}\\begin{pmatrix}1\\\\1\\\\0\\end{pmatrix}, \\; v_2 = \\frac{1}{3\\sqrt{2}}\\begin{pmatrix}1\\\\-1\\\\4\\end{pmatrix}, \\; v_3 = \\frac{1}{3}\\begin{pmatrix}2\\\\-2\\\\-1\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 4: Lập Σ và tính hai chuẩn ma trận',
+            content: 'Kiểm tra lại tích σ₁u₁v₁ᵀ + σ₂u₂v₂ᵀ = (1/2)[5 5 0; 5 5 0] + (1/2)[1 −1 4; −1 1 −4] = A.',
+            latex: '\\Sigma = \\begin{pmatrix}5 & 0 & 0\\\\0 & 3 & 0\\end{pmatrix}, \\quad \\|A\\|_2 = 5, \\quad \\|A\\|_F = \\sqrt{5^2+3^2} = \\sqrt{34}',
+          },
+        ],
+        finalAnswer: 'A = UΣVᵀ với σ₁ = 5, σ₂ = 3; ‖A‖₂ = 5 và ‖A‖_F = √34.',
+      },
+      {
+        id: 'la-svd-ex2',
+        problemStatement: 'Tính giả nghịch đảo Moore–Penrose A⁺ và nghiệm chuẩn nhỏ nhất x⁺ = A⁺b cho ma trận hạng 1 A = [2 4; 1 2] và b = (5, 0)ᵀ.',
+        steps: [
+          {
+            label: 'Bước 1: Phân tích A về dạng hạng 1 σuvᵀ',
+            content: 'Nhận xét A = (2, 1)ᵀ(1, 2). Chuẩn hóa cả hai véc tơ (đều có độ dài √5) để tách ra σ = 5.',
+            latex: 'A = 5 \\cdot \\frac{1}{\\sqrt{5}}\\begin{pmatrix}2\\\\1\\end{pmatrix} \\cdot \\frac{1}{\\sqrt{5}}\\begin{pmatrix}1 & 2\\end{pmatrix} = \\sigma u v^T',
+          },
+          {
+            label: 'Bước 2: Áp dụng A⁺ = (1/σ)vuᵀ',
+            content: 'Công thức rút gọn riêng cho ma trận hạng 1 giúp không cần tính đầy đủ ma trận V, U trực giao.',
+            latex: 'A^+ = \\frac{1}{5}vu^T = \\frac{1}{25}\\begin{pmatrix}1\\\\2\\end{pmatrix}\\begin{pmatrix}2 & 1\\end{pmatrix} = \\frac{1}{25}\\begin{pmatrix}2 & 1\\\\4 & 2\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Tính x⁺ = A⁺b và kiểm tra',
+            content: 'Kiểm tra Aᵀ(b − Ax⁺): Ax⁺ = (4, 2)ᵀ, e = (1, −2)ᵀ, đúng Aᵀe = (0, 0)ᵀ.',
+            latex: 'x^+ = \\frac{1}{25}\\begin{pmatrix}2 & 1\\\\4 & 2\\end{pmatrix}\\begin{pmatrix}5\\\\0\\end{pmatrix} = \\begin{pmatrix}0.4\\\\0.8\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'A⁺ = (1/25)[2 1; 4 2] và nghiệm bình phương tối thiểu chuẩn nhỏ nhất là x⁺ = (0.4, 0.8)ᵀ.',
+      },
+    ],
   },
   {
     id: 'la-basis',
@@ -650,12 +1077,23 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Ma trận chuyển cơ sở từ E sang F (Bài 14)',
-        body: 'Xếp tọa độ của từng véc tơ cơ sở mới vⱼ trong cơ sở cũ E thành các cột, ta thu được ma trận chuyển cơ sở C = [[v₁]_E … [vₙ]_E] = [u₁ … uₙ]⁻¹[v₁ … vₙ]. Khi đó C khả nghịch và C⁻¹ chuyển ngược từ F sang E.',
+        body: 'Ma trận chuyển cơ sở C từ cơ sở cũ E = {u₁, …, uₙ} sang cơ sở mới F = {v₁, …, vₙ} được tạo thành bằng cách xếp tọa độ [vⱼ]_E thành cột thứ j của C, tương đương công thức C = [u₁ … uₙ]⁻¹[v₁ … vₙ]; ma trận C luôn khả nghịch và C⁻¹ chuyển ngược từ F về E. Trên mô phỏng, khi kéo "Độ xiên lưới cơ sở F", các mũi tên xanh dương tạo nên chính các cột của C so với lưới xám chính tắc E. Ví dụ: trong ℝ² với E chính tắc và F = {v₁ = (1, 1)ᵀ, v₂ = (0, 2)ᵀ}, ta có C = [1 0; 1 2] (det C = 2 ≠ 0) và C⁻¹ = [1 0; −0.5 0.5] (thử lại CC⁻¹ = I). Sai lầm thường gặp: xếp tọa độ véc tơ cơ sở mới theo HÀNG thay vì theo CỘT khi lập ma trận C.',
+        latex: 'C = [u_1\\;\\cdots\\;u_n]^{-1}[v_1\\;\\cdots\\;v_n], \\qquad C_{F \\to E} = C^{-1}',
       },
       {
         heading: 'Đổi tọa độ & Ma trận đồng dạng',
-        body: 'Tọa độ của cùng một véc tơ v thỏa [v]_E = C[v]_F và [v]_F = C⁻¹[v]_E. Nhờ đó ma trận của cùng một phép biến đổi tuyến tính trong hai cơ sở khác nhau có quan hệ đồng dạng B = C⁻¹AC.',
+        body: 'Tọa độ của cùng một véc tơ hình học v biến đổi ngược chiều với cơ sở: [v]_E = C[v]_F và [v]_F = C⁻¹[v]_E; do đó cùng một phép biến đổi tuyến tính được biểu diễn bởi A trong cơ sở E và B = C⁻¹AC trong cơ sở F (hai ma trận đồng dạng). Trên mô phỏng, mũi tên đỏ v luôn đứng yên tuyệt đối khi bạn đổi độ xiên của lưới F — chỉ có cặp/bộ tọa độ chiếu màu cam dọc theo trục F thay đổi. Ví dụ (nối tiếp ví dụ trên): với [v]_E = (2, 6)ᵀ, ta có [v]_F = C⁻¹[v]_E = [1 0; −0.5 0.5](2, 6)ᵀ = (2, 2)ᵀ (kiểm tra ngược: 2(1, 1)ᵀ + 2(0, 2)ᵀ = (2, 6)ᵀ). Lưu ý mẹo nhớ ngược chiều: C chuyển cơ sở từ E → F nhưng lại nhân đổi tọa độ từ [v]_F → [v]_E.',
         latex: '[v]_F = C^{-1}[v]_E, \\qquad B = C^{-1}AC',
+      },
+      {
+        heading: 'Điều kiện lập thành cơ sở & Tính khả nghịch của C (Bài 5 & 14)',
+        body: 'Tập n véc tơ F = {v₁, …, vₙ} trong không gian n chiều chỉ lập thành một cơ sở khi chúng độc lập tuyến tính, điều kiện tương đương là ma trận cột C = [[v₁]_E … [vₙ]_E] có det(C) ≠ 0 (mọi véc tơ đều có biểu diễn tọa độ duy nhất trong F). Trong mô phỏng, ở preset "F trùng E (C = I)" hai lưới vuông góc chuẩn; khi tăng độ xiên vẫn giữ det(C) ≠ 0 thì mọi điểm trong không gian đều đọc được duy nhất qua hai trục xanh. Ví dụ: tập F′ = {(1, 2)ᵀ, (2, 4)ᵀ} trong ℝ² cho C = [1 2; 2 4] có det(C) = 4 − 4 = 0, vì vậy F′ phụ thuộc tuyến tính và không thể làm cơ sở (không tồn tại C⁻¹). Sai lầm hay gặp: cho rằng cứ đủ n véc tơ khác 0 là tự động tạo thành cơ sở của ℝⁿ mà quên kiểm tra det(C) ≠ 0.',
+        latex: '\\det(C) \\neq 0 \\iff F = \\{v_1, \\dots, v_n\\} \\text{ là một cơ sở}',
+      },
+      {
+        heading: 'Bất biến dưới phép đồng dạng B = C⁻¹AC (Bài 12 & 14)',
+        body: 'Hai ma trận đồng dạng A và B = C⁻¹AC mô tả cùng một ánh xạ tuyến tính nhìn từ hai hệ trục khác nhau nên luôn giữ nguyên các đại lượng nội tại: định thức det(B) = det(A), vết Tr(B) = Tr(A), hạng r(B) = r(A) và toàn bộ giá trị riêng (cùng đa thức đặc trưng). Về mặt ý nghĩa, chuyển sang cơ sở riêng F biến một ma trận phức tạp A thành ma trận đường chéo đơn giản nhất Λ — đó chính là cầu nối giữa bài Chuyển cơ sở (1.8) và Chéo hóa (1.6). Ví dụ: với A = diag(3, 1) và C = [1 0; 1 2], ta tính B = C⁻¹AC = [1 0; −0.5 0.5][3 0; 1 2] = [3 0; −1 1]; kiểm tra Tr(B) = 3 + 1 = 4 = Tr(A) và det(B) = 3 = det(A). Lưu ý: dù giá trị riêng không đổi, véc tơ riêng sẽ đổi tọa độ sang [v]_F = C⁻¹[v]_E.',
+        latex: '\\det(C^{-1}AC) = \\det(A), \\qquad \\operatorname{Tr}(C^{-1}AC) = \\operatorname{Tr}(A)',
       },
     ],
     intuition: 'Kéo "Độ xiên lưới cơ sở F" từ 0 lên 1.4: mũi tên đỏ v đứng yên tuyệt đối trong không gian, nhưng hình bình hành đứt nét chiếu theo trục F thay đổi liên tục làm [v]_F đổi theo.',
@@ -671,6 +1109,52 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Ta có [v]_E = C[v]_F nên nhân trái hai vế với C⁻¹ thu được [v]_F = C⁻¹[v]_E (Bài 14, trang 176).',
     },
+    workedExamples: [
+      {
+        id: 'la-basis-ex1',
+        problemStatement: 'Trong ℝ², cho cơ sở chính tắc E và cơ sở mới F = {v₁ = (1, 1)ᵀ, v₂ = (0, 2)ᵀ}. Tìm ma trận chuyển cơ sở C từ E sang F và tọa độ [v]_F của v = (3, 7)ᵀ.',
+        steps: [
+          {
+            label: 'Bước 1: Lập ma trận chuyển cơ sở C',
+            content: 'Xếp tọa độ [v₁]_E, [v₂]_E thành các CỘT của C. Do det(C) = 2 ≠ 0 nên F là cơ sở hợp lệ.',
+            latex: 'C = \\begin{pmatrix}1 & 0\\\\1 & 2\\end{pmatrix}, \\qquad \\det(C) = 2 \\neq 0',
+          },
+          {
+            label: 'Bước 2: Tính ma trận nghịch đảo C⁻¹',
+            content: 'Áp dụng công thức nghịch đảo cấp 2 cho C để đổi ngược tọa độ từ E sang F.',
+            latex: 'C^{-1} = \\frac{1}{2}\\begin{pmatrix}2 & 0\\\\-1 & 1\\end{pmatrix} = \\begin{pmatrix}1 & 0\\\\-0.5 & 0.5\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Nhân [v]_F = C⁻¹[v]_E và kiểm tra ngược',
+            content: 'Kiểm tra lại: 3(1, 1)ᵀ + 2(0, 2)ᵀ = (3, 7)ᵀ đúng bằng [v]_E.',
+            latex: '[v]_F = \\begin{pmatrix}1 & 0\\\\-0.5 & 0.5\\end{pmatrix}\\begin{pmatrix}3\\\\7\\end{pmatrix} = \\begin{pmatrix}3\\\\2\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'C = [1 0; 1 2] và tọa độ của v trong cơ sở F là [v]_F = (3, 2)ᵀ.',
+      },
+      {
+        id: 'la-basis-ex2',
+        problemStatement: 'Cho phép biến đổi tuyến tính T(x, y) = (3x, x + 2y) trên ℝ². Tìm ma trận B của T trong cơ sở F = {(1, 1)ᵀ, (0, 2)ᵀ} và kiểm chứng bất biến Tr, det.',
+        steps: [
+          {
+            label: 'Bước 1: Lập ma trận chính tắc A và dùng C = [1 0; 1 2]',
+            content: 'Hai cột của A là T(e₁) = (3, 1)ᵀ và T(e₂) = (0, 2)ᵀ; ta có Tr(A) = 5 và det(A) = 6.',
+            latex: 'A = \\begin{pmatrix}3 & 0\\\\1 & 2\\end{pmatrix}, \\qquad C^{-1} = \\begin{pmatrix}1 & 0\\\\-0.5 & 0.5\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 2: Tính tích trung gian AC',
+            content: 'Chú ý thứ tự nhân trong phép đồng dạng B = C⁻¹AC.',
+            latex: 'AC = \\begin{pmatrix}3 & 0\\\\1 & 2\\end{pmatrix}\\begin{pmatrix}1 & 0\\\\1 & 2\\end{pmatrix} = \\begin{pmatrix}3 & 0\\\\3 & 4\\end{pmatrix}',
+          },
+          {
+            label: 'Bước 3: Tính B = C⁻¹(AC) và đối chiếu bất biến',
+            content: 'Hai véc tơ của F đúng là hai véc tơ riêng của A nên B có dạng đường chéo; Tr(B) = 5 = Tr(A) và det(B) = 6 = det(A).',
+            latex: 'B = \\begin{pmatrix}1 & 0\\\\-0.5 & 0.5\\end{pmatrix}\\begin{pmatrix}3 & 0\\\\3 & 4\\end{pmatrix} = \\begin{pmatrix}3 & 0\\\\0 & 2\\end{pmatrix}',
+          },
+        ],
+        finalAnswer: 'Ma trận của T trong cơ sở F là B = diag(3, 2), bảo toàn Tr(B) = 5 và det(B) = 6.',
+      },
+    ],
   },
 
   // ===================== 02. GIẢI TÍCH HÀM MỘT BIẾN =====================
@@ -724,11 +1208,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Định nghĩa giới hạn của đạo hàm',
-        body: 'Đạo hàm đo tốc độ biến thiên tức thời của hàm số tại x₀. Về mặt hình học, đó là hệ số góc của tiếp tuyến khi hai điểm cắt trên đồ thị xích lại trùng nhau.',
+        body: 'Đạo hàm của hàm f tại điểm x₀ là giới hạn f′(x₀) = lim_{h→0} [f(x₀ + h) − f(x₀)]/h (nếu giới hạn hữu hạn tồn tại), đo tốc độ biến thiên tức thời của f tại x₀. Về hình học, khi kéo bước h tiến về 0 trên mô phỏng (preset "Tiệm cận tiếp tuyến"), đường cát tuyến đỏ đi qua (x₀, f(x₀)) và (x₀ + h, f(x₀ + h)) quay dần và hội tụ thành đường tiếp tuyến vàng có hệ số góc đúng bằng f′(x₀). Ví dụ với f(x) = x³/3 − x tại x₀ = 1: f(1) = −2/3; khi h = 1 thì f(2) = 2/3 nên độ dốc cát tuyến là (2/3 − (−2/3))/1 = 4/3 ≈ 1.333; thu h = 0.1 thì f(1.1) − f(1) = 0.031/3 nên độ dốc cát tuyến giảm còn 0.31/3 ≈ 0.103, tiến dần về f′(1) = 1² − 1 = 0. Lưu ý tránh nhầm độ dốc cát tuyến Δy/Δx (tốc độ trung bình) với đạo hàm f′(x₀) khi h còn lớn.',
+        latex: "f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0 + h) - f(x_0)}{h}",
       },
       {
         heading: 'Quan hệ giữa f(x) và f′(x)',
-        body: 'Ở những khoảng f′(x) > 0 (đường màu xanh dương nằm phía trên trục hoành), đồ thị f(x) đi lên. Nơi f′(x) = 0 thường ứng với điểm dừng (cực đại hoặc cực tiểu địa phương).',
+        body: 'Nếu f khả vi trên khoảng (a, b) và f′(x) > 0 (tương ứng f′(x) < 0) với mọi x ∈ (a, b) thì f đồng biến nghiêm ngặt (tương ứng nghịch biến nghiêm ngặt) trên khoảng đó; theo định lí Fermat, tại mọi điểm cực trị địa phương nằm trong miền xác định mà f khả vi, ta phải có f′(x₀) = 0. Bật lớp hiển thị "Hiện đồ thị đạo hàm f′(x)" màu xanh dương trên mô phỏng để thấy trực tiếp: nơi đường xanh nằm phía trên trục hoành thì f(x) đi lên, còn nơi đường xanh cắt trục hoành thì tiếp tuyến của f nằm ngang. Ví dụ với f(x) = x³/3 − x, ta có f′(x) = x² − 1 = (x − 1)(x + 1), dương trên (−∞, −1) ∪ (1, +∞) và âm trên (−1, 1); do đó f đạt cực đại địa phương f(−1) = 2/3 và cực tiểu địa phương f(1) = −2/3. Sai lầm thường gặp là kết luận ngược rằng f′(x₀) = 0 luôn suy ra cực trị: phản ví dụ f(x) = x³ có f′(0) = 0 nhưng vẫn đồng biến trên toàn ℝ.',
+      },
+      {
+        heading: 'Khả vi, liên tục và phương trình tiếp tuyến',
+        body: 'Tính khả vi mạnh hơn tính liên tục: nếu f khả vi tại x₀ thì f chắc chắn liên tục tại x₀, và đồ thị có tiếp tuyến duy nhất với phương trình y = f(x₀) + f′(x₀)(x − x₀). Hàm bậc nhất L(x) = f(x₀) + f′(x₀)(x − x₀) chính là xấp xỉ tuyến tính cục bộ tốt nhất của f gần x₀, thể hiện trực quan qua đường thẳng màu vàng áp sát đường cong khi quan sát lân cận x₀ trên mô phỏng. Ví dụ với f(x) = ln(x + 3.2) tại x₀ = −2.2: f(−2.2) = ln(1) = 0 và f′(−2.2) = 1/(−2.2 + 3.2) = 1, nên tiếp tuyến là y = x + 2.2; tại x = −2.1 tiếp tuyến cho 0.1 còn giá trị thực ln(1.1) ≈ 0.0953 (sai lệch chỉ ~0.0047). Lưu ý không được suy luận ngược "liên tục suy ra khả vi": hàm f(x) = |x| liên tục tại x = 0 nhưng đạo hàm trái là −1 khác đạo hàm phải +1 nên không khả vi.',
+        latex: "y = f(x_0) + f'(x_0)(x - x_0)",
+      },
+      {
+        heading: 'Các quy tắc tính đạo hàm & đạo hàm hàm hợp',
+        body: 'Với hai hàm u, v khả vi, đạo hàm tuân theo quy tắc tuyến tính (u ± v)′ = u′ ± v′, quy tắc tích (uv)′ = u′v + uv′, quy tắc thương (u/v)′ = (u′v − uv′)/v² (v ≠ 0), và quy tắc hàm hợp (dây chuyền) (f ∘ g)′(x) = f′(g(x))·g′(x). Trong mô phỏng, chọn hàm f(x) = 2x²e^(−0.3x²) để thấy sự cân bằng giữa thừa số đa thức 2x² kéo đồ thị lên và thừa số mũ e^(−0.3x²) ghìm đồ thị xuống về 0 khi |x| lớn. Ví dụ tính đạo hàm f(x) = 2x²e^(−0.3x²): dùng quy tắc tích kết hợp (e^(−0.3x²))′ = −0.6xe^(−0.3x²), ta thu được f′(x) = 4xe^(−0.3x²) + 2x²(−0.6xe^(−0.3x²)) = x(4 − 1.2x²)e^(−0.3x²), triệt tiêu tại x = 0 và x = ±√(10/3) ≈ ±1.826. Lỗi phổ biến nhất là quên nhân thêm đạo hàm lớp trong g′(x) hoặc viết sai (uv)′ thành u′v′.',
+        latex: "(uv)' = u'v + uv',\\qquad (f\\circ g)'(x) = f'(g(x))\\,g'(x)",
       },
     ],
     intuition: 'Chọn hàm x³/3 − x rồi đặt x₀ = 1.0: đường tiếp tuyến nằm ngang hoàn toàn song song trục x, và đồ thị đạo hàm f′(x) cắt đúng điểm 0!',
@@ -757,6 +1252,57 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Góc lệch',
         recommendedParams: { funcIdx: 0, x0: 0.9, h: 1.2, showDerivCurve: 0 },
         recommendedCamera: 'front',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'c1-derivative-ex1',
+        problemStatement: 'Dùng định nghĩa giới hạn tính đạo hàm f′(2) và lập phương trình tiếp tuyến của đồ thị hàm số f(x) = x² − 2x + 3 tại điểm x₀ = 2.',
+        steps: [
+          {
+            label: 'Bước 1: Tính f(2) và f(2 + h)',
+            content: 'Thay x₀ = 2 và x₀ + h = 2 + h trực tiếp vào biểu thức hàm số.',
+            latex: 'f(2) = 3, \\qquad f(2 + h) = (2 + h)^2 - 2(2 + h) + 3 = 3 + 2h + h^2',
+          },
+          {
+            label: 'Bước 2: Lập độ dốc cát tuyến Δy/Δx',
+            content: 'Rút gọn nhân tử h (với h ≠ 0) trong tỉ số sai phân.',
+            latex: '\\frac{f(2 + h) - f(2)}{h} = \\frac{2h + h^2}{h} = 2 + h',
+          },
+          {
+            label: 'Bước 3: Lấy giới hạn khi h → 0',
+            content: 'Khi bước h thu về 0, cát tuyến hội tụ thành tiếp tuyến (kiểm chứng bằng quy tắc: f′(x) = 2x − 2 ⇒ f′(2) = 2).',
+            latex: "f'(2) = \\lim_{h \\to 0} (2 + h) = 2",
+          },
+          {
+            label: 'Bước 4: Viết phương trình tiếp tuyến',
+            content: 'Áp dụng y = f(x₀) + f′(x₀)(x − x₀) tại (2, 3).',
+            latex: 'y = 3 + 2(x - 2) = 2x - 1',
+          },
+        ],
+        finalAnswer: 'f′(2) = 2 và phương trình tiếp tuyến tại x₀ = 2 là y = 2x − 1.',
+      },
+      {
+        id: 'c1-derivative-ex2',
+        problemStatement: 'Tìm các khoảng đơn điệu và điểm cực trị địa phương của hàm số f(x) = (1/3)x³ − x² − 3x + 2.',
+        steps: [
+          {
+            label: 'Bước 1: Tính đạo hàm f′(x) và tìm điểm dừng',
+            content: 'Phân tích nhân tử f′(x) để giải phương trình f′(x) = 0.',
+            latex: "f'(x) = x^2 - 2x - 3 = (x - 3)(x + 1) = 0 \\iff x = -1 \\;\\text{hoặc}\\; x = 3",
+          },
+          {
+            label: 'Bước 2: Xét dấu f′(x) trên từng khoảng',
+            content: 'Tam thức bậc hai có hệ số a = 1 > 0 nên dương ngoài hai nghiệm, âm giữa hai nghiệm.',
+            latex: "f'(x) > 0 \\text{ trên } (-\\infty, -1) \\cup (3, +\\infty), \\qquad f'(x) < 0 \\text{ trên } (-1, 3)",
+          },
+          {
+            label: 'Bước 3: Tính giá trị cực đại và cực tiểu',
+            content: 'Thay x = −1 và x = 3 vào hàm gốc f(x) (đổi dấu f′ từ + sang − là cực đại, từ − sang + là cực tiểu).',
+            latex: 'f(-1) = -\\frac{1}{3} - 1 + 3 + 2 = \\frac{11}{3}, \\qquad f(3) = 9 - 9 - 9 + 2 = -7',
+          },
+        ],
+        finalAnswer: 'Hàm đồng biến trên (−∞, −1) và (3, +∞), nghịch biến trên (−1, 3); cực đại y = 11/3 tại x = −1, cực tiểu y = −7 tại x = 3.',
       },
     ],
   },
@@ -818,11 +1364,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Tại sao điểm giữa chính xác hơn trái/phải?',
-        body: 'Với cùng số lượng phân đoạn n, quy tắc điểm giữa tự bù trừ phần thừa và phần thiếu do độ dốc đường cong trên mỗi đoạn [xᵢ₋₁, xᵢ], nhờ đó sai số giảm theo tỷ lệ 1/n² thay vì 1/n.',
+        body: 'Với phép chia đều [a, b] thành n đoạn độ dài Δx = (b − a)/n, tổng Riemann có dạng Sₙ = ∑ᵢ₌₁ⁿ f(xᵢ*)Δx, trong đó xᵢ* là đầu mút trái xᵢ₋₁, đầu mút phải xᵢ, hoặc điểm giữa mᵢ = (xᵢ₋₁ + xᵢ)/2. Khi giữ n = 6 trên mô phỏng và đổi qua lại ba quy tắc, bạn thấy với điểm giữa phần nhô lên trên đường cong tự bù trừ phần hụt xuống ở hai nửa mỗi thanh chữ nhật; với f″ liên tục, sai số điểm giữa bị chặn bởi M₂(b − a)³/(24n²) nên giảm theo 1/n², nhanh hơn bậc 1/n của trái/phải. Ví dụ tính ∫₀² x²dx = 8/3 ≈ 2.667 với n = 2 (Δx = 1): trái cho L₂ = (0² + 1²)·1 = 1, phải cho R₂ = (1² + 2²)·1 = 5, còn điểm giữa cho M₂ = (0.5² + 1.5²)·1 = 2.5 (sai số chỉ 1/6 ≈ 0.167, đúng bằng cận trên 2·8/(24·4)). Tránh nhầm rằng tăng n gấp đôi làm sai số mọi phương pháp đều giảm 2 lần: với điểm giữa sai số giảm tới 4 lần.',
+        latex: '|E_M| \\le \\frac{M_2 (b - a)^3}{24 n^2},\\qquad M_2 = \\max_{[a,b]} |f\'\'(x)|',
       },
       {
         heading: 'Định lý cơ bản của Giải tích',
-        body: 'Thay vì tính giới hạn tổng vô hạn, công thức Newton–Leibniz nối liền đạo hàm và tích phân thông qua nguyên hàm F(x): ∫ₐᵇ f(x)dx = F(b) − F(a).',
+        body: 'Định lý gồm hai phần nối chặt đạo hàm và tích phân: nếu f liên tục trên [a, b] thì hàm tích lũy g(x) = ∫ₐˣ f(t)dt khả vi và g′(x) = f(x); đồng thời, nếu F là một nguyên hàm bất kì của f (tức F′ = f) thì công thức Newton–Leibniz cho ∫ₐᵇ f(x)dx = F(b) − F(a). Trên mô phỏng, khi kéo cận trên b sang phải, tốc độ tăng của tổng diện tích xanh chính bằng tung độ f(b) của đường cong tại mép phải, và ở preset "Hội tụ" (n = 40) tổng Riemann tiệm cận sát giá trị Newton–Leibniz. Ví dụ với hàm mặc định f(x) = 1 + 0.35x² trên [−2, 2]: ∫₋₂² (1 + 0.35x²)dx = [x + (7/60)x³]₋₂² = 2·(2 + 56/60) = 88/15 ≈ 5.867. Lưu ý không được áp dụng Newton–Leibniz qua điểm gián đoạn không bị chặn: viết ∫₋₁¹ x⁻²dx = [−1/x]₋₁¹ = −2 là sai nghiêm trọng vì hàm dương trên mọi x ≠ 0 và tích phân thực tế phân kì.',
+        latex: "\\int_a^b f(x)\\,dx = F(b) - F(a),\\qquad F'(x) = f(x)",
+      },
+      {
+        heading: 'Diện tích có dấu & điều kiện khả tích',
+        body: 'Tích phân xác định ∫ₐᵇ f(x)dx là diện tích đại số (có dấu): miền đồ thị nằm trên trục Ox cộng dấu (+), miền nằm dưới trục Ox cộng dấu (−). Để tính diện tích hình học thực giữa đồ thị và trục hoành trên [a, b], bắt buộc phải tích phân giá trị tuyệt đối ∫ₐᵇ |f(x)|dx; mọi hàm liên tục hoặc bị chặn với hữu hạn điểm gián đoạn trên [a, b] đều khả tích Riemann. Ba hàm trong mô phỏng hiện đều dương nên các thanh Riemann luôn hướng lên trên trục Ox, nhưng với hàm đổi dấu như sin(x) các thanh bên dưới trục sẽ triệt tiêu phần dương bên trên. Ví dụ trên [0, 2π]: tích phân xác định ∫₀^{2π} sin(x)dx = [−cos x]₀^{2π} = 0, trong khi diện tích hình học thực là ∫₀^{2π} |sin x|dx = ∫₀^π sin x dx + ∫_π^{2π} (−sin x)dx = 2 + 2 = 4. Lỗi hay gặp là lấy thẳng ∫ₐᵇ f(x)dx cho bài toán diện tích mà không xét dấu f(x) trên [a, b].',
+      },
+      {
+        heading: 'Tính giới hạn tổng bằng định nghĩa tích phân Riemann',
+        body: 'Vì mọi tổng Riemann với phép chia đều Δx = (b − a)/n đều hội tụ về ∫ₐᵇ f(x)dx khi n → ∞, ta có công thức chuyển đổi trực tiếp giới hạn tổng sang tích phân: lim_{n→∞} [(b − a)/n] ∑ᵢ₌₁ⁿ f(a + i(b − a)/n) = ∫ₐᵇ f(x)dx, đặc biệt khi [a, b] = [0, 1] thì lim_{n→∞} (1/n)∑ᵢ₌₁ⁿ f(i/n) = ∫₀¹ f(x)dx. Về hình học, đây đúng là cấu hình a = 0, b = 1, quy tắc đầu mút phải trong mô phỏng khi cho số thanh n tăng vô hạn. Ví dụ tính L = lim_{n→∞} (1/n²)∑ᵢ₌₁ⁿ i: tách thành lim_{n→∞} (1/n)∑ᵢ₌₁ⁿ (i/n) = ∫₀¹ x dx = [x²/2]₀¹ = 1/2 (khớp với công thức cấp số cộng [n(n+1)/2]/n² → 1/2). Sai lầm thường gặp là quên tách đúng hệ số Δx = (b − a)/n ở ngoài tổng hoặc nhầm cận trên b = 1 khi trong hàm xuất hiện dạng 2i/n (đúng ra phải đặt x ∈ [0, 2]).',
+        latex: '\\lim_{n \\to \\infty} \\frac{1}{n} \\sum_{i=1}^{n} f\\!\\left(\\frac{i}{n}\\right) = \\int_0^1 f(x)\\,dx',
       },
     ],
     intuition: 'Đặt n = 6 rồi đổi qua lại giữa Trái / Điểm giữa / Phải — bạn sẽ thấy ngay sai số giảm mạnh với Điểm giữa!',
@@ -838,6 +1395,57 @@ export const MODULES: ModuleDef[] = [
       correctId: 'a',
       explanation: 'Khi f(x) tăng dần, giá trị ở đầu mút trái xᵢ₋₁ luôn là giá trị nhỏ nhất trên đoạn con, nên diện tích các thanh chữ nhật nằm dưới đường cong.',
     },
+    workedExamples: [
+      {
+        id: 'c1-riemann-ex1',
+        problemStatement: 'Xấp xỉ tích phân I = ∫₀² (1 + x²) dx với n = 4 phân đoạn bằng quy tắc điểm giữa và đối chiếu sai số với giá trị Newton–Leibniz.',
+        steps: [
+          {
+            label: 'Bước 1: Chia đoạn [0, 2] và tìm các điểm giữa',
+            content: 'Độ rộng mỗi thanh là Δx = (2 − 0)/4 = 0.5; bốn đoạn con có điểm giữa lần lượt là 0.25, 0.75, 1.25 và 1.75.',
+            latex: '\\Delta x = 0.5, \\qquad m_i \\in \\{0.25,\\; 0.75,\\; 1.25,\\; 1.75\\}',
+          },
+          {
+            label: 'Bước 2: Tính giá trị f(mᵢ) = 1 + mᵢ²',
+            content: 'Tính từng chiều cao thanh Riemann tại điểm giữa rồi cộng tổng.',
+            latex: 'f(0.25)=1.0625,\\; f(0.75)=1.5625,\\; f(1.25)=2.5625,\\; f(1.75)=4.0625',
+          },
+          {
+            label: 'Bước 3: Tính tổng Riemann điểm giữa M₄',
+            content: 'Nhân tổng các chiều cao (9.25) với độ rộng bước Δx = 0.5.',
+            latex: 'M_4 = 0.5 \\times 9.25 = 4.625 = \\frac{37}{8}',
+          },
+          {
+            label: 'Bước 4: Đối chiếu Newton–Leibniz và sai số',
+            content: 'Sai số thực đúng bằng chặn trên lí thuyết M₂(b − a)³/(24n²) = 2·8/(24·16) = 1/24 vì f là hàm bậc hai.',
+            latex: 'I = \\left[x + \\frac{x^3}{3}\\right]_0^2 = \\frac{14}{3}, \\qquad I - M_4 = \\frac{14}{3} - \\frac{37}{8} = \\frac{1}{24} \\approx 0.0417',
+          },
+        ],
+        finalAnswer: 'M₄ = 4.625, giá trị chính xác I = 14/3 ≈ 4.6667, sai số tuyệt đối đúng bằng 1/24 ≈ 0.0417.',
+      },
+      {
+        id: 'c1-riemann-ex2',
+        problemStatement: 'Tính giới hạn tổng L = lim_{n→∞} (1/n) ∑ᵢ₌₁ⁿ [1 / (1 + (i/n)²)] bằng định nghĩa tích phân Riemann.',
+        steps: [
+          {
+            label: 'Bước 1: Nhận diện hàm f(x) và cận tích phân',
+            content: 'Tổng có dạng (1/n)∑ f(i/n) tương ứng với quy tắc đầu mút phải trên đoạn [0, 1] và Δx = 1/n.',
+            latex: 'f(x) = \\frac{1}{1 + x^2}, \\qquad [a, b] = [0, 1]',
+          },
+          {
+            label: 'Bước 2: Chuyển sang tích phân xác định',
+            content: 'Khi n → ∞, tổng Riemann hội tụ về tích phân xác định trên [0, 1].',
+            latex: 'L = \\int_0^1 \\frac{1}{1 + x^2}\\,dx',
+          },
+          {
+            label: 'Bước 3: Áp dụng công thức Newton–Leibniz',
+            content: 'Nguyên hàm của 1/(1 + x²) là arctan(x).',
+            latex: 'L = \\big[\\arctan x\\big]_0^1 = \\arctan(1) - \\arctan(0) = \\frac{\\pi}{4}',
+          },
+        ],
+        finalAnswer: 'L = π/4 ≈ 0.7854.',
+      },
+    ],
   },
   {
     id: 'c1-revolution',
@@ -887,11 +1495,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Phương pháp đĩa (Disk Method)',
-        body: 'Khi cắt vuông góc với trục quay tại vị trí x, ta thu được một hình tròn bán kính r = f(x) có diện tích A(x) = π[f(x)]². Nhân với bề dày vi phân dx rồi tích phân từ a đến b thu được thể tích khối tròn xoay.',
+        body: 'Khi quay miền phẳng giới hạn bởi y = r(x), trục Ox và hai đường x = a, x = b quanh trục Ox, mỗi lát cắt vuông góc với trục quay tại x là một hình tròn bán kính R(x) = |r(x)| với diện tích A(x) = π[r(x)]²; cộng dồn các đĩa mỏng bề dày dx cho thể tích V = π∫ₐᵇ [r(x)]²dx. Trên mô phỏng, hãy bấm "Quay 360°" để xem đường sinh vàng r(x) quét thành khối đặc và kéo thanh "Vị trí lát đĩa x₀" để trượt lát cắt màu đỏ dọc trục Ox. Ví dụ quay đường y = √x trên [0, 4] quanh trục Ox: V = π∫₀⁴ (√x)²dx = π∫₀⁴ x dx = π[x²/2]₀⁴ = 8π ≈ 25.13. Sai lầm thường gặp nhất là quên bình phương bán kính r(x) hoặc bỏ quên hằng số π trước dấu tích phân (làm sai thứ nguyên thể tích).',
+        latex: 'V = \\int_a^b A(x)\\,dx = \\pi \\int_a^b [r(x)]^2\\,dx',
       },
       {
         heading: 'Mở rộng: Phương pháp vành khăn',
-        body: 'Nếu miền phẳng bị chặn giữa hai đường f(x) ≥ g(x) ≥ 0, mỗi lát cắt là hình vành khăn có diện tích π([f(x)]² − [g(x)]²).',
+        body: 'Nếu miền phẳng bị kẹp giữa hai đường y = R(x) (ngoài) và y = r(x) (trong) thỏa mãn R(x) ≥ r(x) ≥ 0 trên [a, b] rồi quay quanh trục Ox, mỗi lát cắt vuông góc trục quay là một hình vành khăn (đĩa lớn khoét lỗ tròn nhỏ) có diện tích A(x) = π([R(x)]² − [r(x)]²), suy ra V = π∫ₐᵇ ([R(x)]² − [r(x)]²)dx. Trực giác trên mô phỏng tương đương với việc khoét rỗng phần lõi trụ đồng trục bán kính r(x) bên trong khối gốm đặc. Ví dụ quay miền giữa y = x và y = x² trên [0, 1] quanh trục Ox (có x ≥ x² ≥ 0): V = π∫₀¹ (x² − x⁴)dx = π[x³/3 − x⁵/5]₀¹ = 2π/15. Cẩn thận tránh nhầm hiệu các bình phương thành bình phương của hiệu π∫(R − r)²dx: tính sai theo cách đó trong ví dụ trên chỉ cho π/30, bằng một phần tư đáp án đúng.',
+        latex: 'V = \\pi \\int_a^b \\big([R(x)]^2 - [r(x)]^2\\big)\\,dx',
+      },
+      {
+        heading: 'Quay quanh trục Oy & Phương pháp vỏ trụ',
+        body: 'Khi quay miền phẳng dưới đồ thị y = f(x) ≥ 0 trên [a, b] (0 ≤ a < b) quanh trục Oy, thay vì giải ngược x theo y để dùng phương pháp đĩa, ta có thể cắt miền theo dải dọc rộng dx tại x: khi quay quanh Oy, dải này tạo thành một ống trụ mảnh bán kính x, chu vi 2πx, chiều cao f(x) nên thể tích vi phân là dV = 2πx·f(x)dx, suy ra V = 2π∫ₐᵇ x·f(x)dx. Khác với các đĩa đỏ xếp dọc trục Ox trong mô phỏng, các vỏ trụ lồng vào nhau đồng tâm quanh trục Oy; nếu rạch dọc ống rồi trải phẳng ta được một hình chữ nhật rộng 2πx và cao f(x). Ví dụ quay miền dưới y = x² trên [0, 2] quanh trục Oy: vỏ trụ cho V = 2π∫₀² x·x²dx = 2π[x⁴/4]₀² = 8π (kiểm chứng bằng đĩa theo y: π∫₀⁴ (4 − y)dy = 8π). Lưu ý không dùng nhầm công thức đĩa π∫[f(x)]²dx khi trục quay đổi sang Oy.',
+        latex: 'V = 2\\pi \\int_a^b x\\,f(x)\\,dx',
+      },
+      {
+        heading: 'Loa kèn Gabriel: thể tích hữu hạn, diện tích vô hạn',
+        body: 'Loa kèn Gabriel sinh ra khi quay đường cong y = 1/x trên [1, +∞) quanh trục Ox, là ví dụ kinh điển của tích phân suy rộng: thể tích V = π∫₁^{+∞} (1/x²)dx hội tụ về giá trị hữu hạn, nhưng diện tích mặt xung quanh S = 2π∫₁^{+∞} (1/x)√(1 + 1/x⁴)dx phân kì ra +∞. Hãy chọn preset "Loa kèn Gabriel" trong mô phỏng để quan sát đường sinh giảm rất nhanh tạo thành ống thuôn mảnh về bên phải: bình phương bán kính 1/x² đủ nhỏ để tích phân thể tích hội tụ, còn chu vi 2π/x giảm chậm quá khiến diện tích mặt ngoài không bị chặn. Cụ thể: V = lim_{b→∞} π∫₁ᵇ x⁻²dx = lim_{b→∞} π(1 − 1/b) = π, trong khi S > 2π∫₁ᵇ (1/x)dx = 2π ln(b) → +∞. Lưu ý tránh nhầm điều kiện hội tụ của ∫₁^{+∞} x⁻ᵖdx là p > 1 (không phải p ≥ 1), và không suy diễn rằng thể tích hữu hạn kéo theo diện tích hữu hạn.',
       },
     ],
     intuition: 'Bấm phát "Quay 360°" hoặc kéo góc quay để nhìn mặt cắt 2D quét thành khối gốm 3D, sau đó trượt vị trí đĩa đỏ để đo bán kính r(x₀).',
@@ -907,6 +1526,52 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Mỗi lát cắt vuông góc trục Ox là hình tròn bán kính r = f(x), diện tích πr² = π[f(x)]², nên thể tích là π∫ₐᵇ [f(x)]²dx.',
     },
+    workedExamples: [
+      {
+        id: 'c1-revolution-ex1',
+        problemStatement: 'Tính thể tích vật thể tròn xoay sinh ra khi quay miền phẳng giới hạn bởi hai đường cong y = 2x và y = x² quanh trục Ox.',
+        steps: [
+          {
+            label: 'Bước 1: Tìm giao điểm và xác định bán kính ngoài/trong',
+            content: 'Giải 2x = x² được x = 0 và x = 2. Trên [0, 2], đường thẳng y = 2x nằm trên parabol y = x² nên R(x) = 2x, r(x) = x².',
+            latex: '2x = x^2 \\iff x = 0 \\;\\text{hoặc}\\; x = 2, \\qquad 2x \\ge x^2 \\ge 0',
+          },
+          {
+            label: 'Bước 2: Lập tích phân theo phương pháp vành khăn',
+            content: 'Dùng hiệu của các bình phương R² − r² (không dùng (R − r)²).',
+            latex: 'V = \\pi \\int_0^2 \\big[(2x)^2 - (x^2)^2\\big]\\,dx = \\pi \\int_0^2 (4x^2 - x^4)\\,dx',
+          },
+          {
+            label: 'Bước 3: Tính nguyên hàm và thế cận',
+            content: 'Tính từng hạng tử tại x = 2 rồi quy đồng mẫu số 15.',
+            latex: 'V = \\pi \\left[\\frac{4x^3}{3} - \\frac{x^5}{5}\\right]_0^2 = \\pi\\left(\\frac{32}{3} - \\frac{32}{5}\\right) = \\frac{64\\pi}{15}',
+          },
+        ],
+        finalAnswer: 'Thể tích khối tròn xoay là V = 64π/15 ≈ 13.40.',
+      },
+      {
+        id: 'c1-revolution-ex2',
+        problemStatement: 'Tính thể tích khi quay miền phẳng giới hạn bởi y = 4 − x², y = 0, x = 0, x = 2 quanh trục Oy (dùng phương pháp vỏ trụ và đối chiếu bằng phương pháp đĩa).',
+        steps: [
+          {
+            label: 'Bước 1: Thiết lập tích phân theo phương pháp vỏ trụ',
+            content: 'Mỗi dải dọc tại x ∈ [0, 2] có bán kính quay x và chiều cao f(x) = 4 − x².',
+            latex: 'V = 2\\pi \\int_0^2 x(4 - x^2)\\,dx = 2\\pi \\int_0^2 (4x - x^3)\\,dx',
+          },
+          {
+            label: 'Bước 2: Tính giá trị tích phân',
+            content: 'Thế cận x = 2 và x = 0.',
+            latex: 'V = 2\\pi \\left[2x^2 - \\frac{x^4}{4}\\right]_0^2 = 2\\pi(8 - 4) = 8\\pi',
+          },
+          {
+            label: 'Bước 3: Kiểm chứng bằng phương pháp đĩa theo biến y',
+            content: 'Từ y = 4 − x² suy ra x² = 4 − y với y ∈ [0, 4]; kết quả trùng khớp hoàn toàn.',
+            latex: 'V = \\pi \\int_0^4 x^2\\,dy = \\pi \\int_0^4 (4 - y)\\,dy = \\pi\\left[4y - \\frac{y^2}{2}\\right]_0^4 = 8\\pi',
+          },
+        ],
+        finalAnswer: 'Thể tích vật thể là V = 8π ≈ 25.13 (khớp trên cả hai phương pháp).',
+      },
+    ],
   },
   {
     id: 'c1-taylor',
@@ -956,12 +1621,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Xấp xỉ đa thức cục bộ',
-        body: 'Tại n = 1, đa thức Taylor chính là đường tiếp tuyến tuyến tính. Tăng n lên 2, 3, ... giúp đa thức khớp cả độ cong, độ xoắn và kéo dài bán kính tin cậy quanh tâm x₀.',
+        body: 'Nếu hàm f có đạo hàm đến cấp n tại x₀, đa thức Taylor bậc n là Tₙ(x) = ∑ₖ₌₀ⁿ [f⁽ᵏ⁾(x₀)/k!](x − x₀)ᵏ — đa thức bậc ≤ n duy nhất khớp với f về giá trị và toàn bộ đạo hàm từ cấp 1 đến cấp n tại tâm x₀. Tại n = 1, T₁(x) chính là tiếp tuyến tuyến tính; khi kéo thanh bậc n lên cao trên mô phỏng (preset "Bậc ba" → "Bậc cao"), đường vàng Tₙ(x) uốn theo cả độ cong lẫn độ xoắn của đường xanh ngọc và vùng sai số đỏ |f − Tₙ| bị ép phẳng quanh x₀. Ví dụ lập T₃(x) cho f(x) = e^(0.7x) tại x₀ = 0: do f⁽ᵏ⁾(0) = 0.7ᵏ, ta có T₃(x) = 1 + 0.7x + 0.245x² + (0.343/6)x³; tại x = 0.5, T₃(0.5) ≈ 1.4184 so với giá trị thực e^{0.35} ≈ 1.4190 (sai số chỉ ~0.0006). Lỗi hay gặp là quên giai thừa k! ở mẫu số hoặc giữ nguyên xᵏ khi đề yêu cầu khai triển quanh tâm x₀ ≠ 0.',
       },
       {
         heading: '5 khai triển Maclaurin (x₀ = 0) cần nhớ',
-        body: 'Các hàm eˣ, sin(x), cos(x), ln(1+x), 1/(1−x) là công cụ vàng để tính giới hạn dạng vô định 0/0 nhanh gấp nhiều lần quy tắc L’Hôpital.',
-        latex: '\\sin x = x - \\frac{x^3}{3!} + \\frac{x^5}{5!} - \\cdots',
+        body: 'Khai triển Maclaurin là trường hợp đặc biệt của Taylor tại x₀ = 0; năm chuỗi nền tảng cần thuộc là eˣ = ∑xᵏ/k! (∀x), sin x = ∑(−1)ᵏx^{2k+1}/(2k+1)! (∀x), cos x = ∑(−1)ᵏx^{2k}/(2k)! (∀x), ln(1+x) = ∑(−1)^{k−1}xᵏ/k (−1 < x ≤ 1) và 1/(1−x) = ∑xᵏ (|x| < 1). Trên mô phỏng, với hàm sin(x) tại x₀ = 0, mỗi khi tăng bậc n từ số lẻ lên số chẵn liền sau (như 1 → 2 hoặc 3 → 4), đường cong vàng đứng yên vì sin(x) là hàm lẻ nên mọi hệ số bậc chẵn đều bằng 0. Ví dụ tính lim_{x→0} (sin x − x)/x³: thay sin x = x − x³/6 + O(x⁵) thu được (−x³/6 + O(x⁵))/x³ → −1/6 chỉ trong một dòng thay vì dùng L’Hôpital ba lần. Tránh thay khai triển quá ngắn khiến số hạng chính triệt tiêu nhau (như viết sin x ≈ x trong sin x − x rồi kết luận sai bằng 0), hoặc dùng Maclaurin khi x không tiến về 0.',
+        latex: '\\sin x = x - \\frac{x^3}{3!} + \\frac{x^5}{5!} - \\cdots,\\qquad e^x = 1 + x + \\frac{x^2}{2!} + \\frac{x^3}{3!} + \\cdots',
+      },
+      {
+        heading: 'Phần dư Lagrange & ước lượng sai số |f(x) − Tₙ(x)|',
+        body: 'Nếu f có đạo hàm đến cấp n + 1 trên khoảng chứa x₀ và x, thì sai số xấp xỉ Rₙ(x) = f(x) − Tₙ(x) thỏa mãn công thức phần dư Lagrange Rₙ(x) = [f⁽ⁿ⁺¹⁾(c)/(n + 1)!](x − x₀)^{n+1} với c nào đó nằm giữa x₀ và x; nếu |f⁽ⁿ⁺¹⁾(t)| ≤ M trên đoạn đó thì |Rₙ(x)| ≤ M|x − x₀|^{n+1}/(n + 1)!. Bật lớp "Hiện vùng sai số |f − Tₙ|" màu đỏ trong mô phỏng để thấy trực giác: khi rời xa x₀, lũy thừa |x − x₀|^{n+1} tăng nhanh làm rèm đỏ mở rộng như hình phễu; còn gần tâm x₀, mẫu (n + 1)! khống chế khiến sai số co về 0 rất nhanh. Ví dụ ước lượng sai số khi dùng T₃(x) = x − x³/6 cho sin(x) trên [−0.5, 0.5]: vì hệ số bậc 4 bằng 0 nên T₄ = T₃, và |f⁽⁵⁾(t)| = |cos t| ≤ 1, suy ra |R₄(x)| ≤ 1·(0.5)⁵/5! = 1/3840 ≈ 0.00026. Lưu ý không bao giờ cho rằng Tₙ(x) ≈ f(x) với mọi x ∈ ℝ (đa thức bậc hữu hạn luôn vọt ra xa hàm bị chặn khi |x| lớn).',
+        latex: '|R_n(x)| = \\left|\\frac{f^{(n+1)}(c)}{(n+1)!}(x - x_0)^{n+1}\\right| \\le \\frac{M |x - x_0|^{n+1}}{(n+1)!}',
+      },
+      {
+        heading: 'Bán kính hội tụ & điểm kì dị trên mặt phẳng phức',
+        body: 'Với chuỗi lũy thừa ∑ aₖ(x − x₀)ᵏ, bán kính hội tụ R xác định bởi 1/R = lim |aₖ₊₁/aₖ| (nếu giới hạn tồn tại) là nửa độ dài của khoảng hội tụ (x₀ − R, x₀ + R); ngoài khoảng |x − x₀| > R chuỗi phân kì bất kể chọn n lớn tới đâu. Trên mô phỏng, hãy chọn hàm f(x) = 1/(1 + 0.5x²) tại x₀ = 0 và tăng n từ 1 lên 11: dù f trơn mượt trên toàn trục thực ℝ, hai đầu đa thức vàng vẫn vọt hẳn ra khỏi đường xanh ngọc ngoài khoảng |x| = √2 ≈ 1.414 do trên mặt phẳng phức mẫu 1 + 0.5z² = 0 có hai cực z = ±i√2 cách gốc đúng √2. Cụ thể, 1/(1 + 0.5x²) = ∑ₖ₌₀∞ (−x²/2)ᵏ là chuỗi hình học công bội q = −x²/2 chỉ hội tụ khi |q| < 1 ⇔ |x| < √2; thử x = 2 được chuỗi 1 − 2 + 4 − 8 + … phân kì mạnh. Sai lầm phổ biến là nghĩ hàm không có tiệm cận đứng trên ℝ thì chuỗi Taylor quanh 0 phải hội tụ trên toàn ℝ, hoặc quên xét riêng hai đầu mút x = x₀ ± R.',
+        latex: '\\frac{1}{1 + 0.5x^2} = \\sum_{k=0}^{\\infty} \\left(-\\frac{x^2}{2}\\right)^k \\qquad (|x| < \\sqrt{2})',
       },
     ],
     intuition: 'Hãy chọn hàm 1/(1+0.5x²) và tăng n từ 1 lên 10: dù n rất lớn, hai đầu bên ngoài |x| > √2 vẫn vọt ra xa — đó là trực giác về bán kính hội tụ!',
@@ -990,6 +1665,57 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Sai số cực đại',
         recommendedParams: { funcIdx: 0, degree: 3, x0: 0, showError: 1 },
         recommendedCamera: 'front',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'c1-taylor-ex1',
+        problemStatement: 'Lập đa thức Taylor bậc 3 T₃(x) của hàm f(x) = ln(x) tại tâm x₀ = 1, dùng T₃(1.2) để xấp xỉ ln(1.2) và đánh giá sai số bằng phần dư Lagrange.',
+        steps: [
+          {
+            label: 'Bước 1: Tính các đạo hàm của ln(x) tại x₀ = 1',
+            content: 'Tính đến cấp 4 (đạo hàm cấp 4 dùng để ước lượng phần dư Lagrange).',
+            latex: "f(1)=0,\\; f'(1)=1,\\; f''(1)=-1,\\; f'''(1)=2,\\; f^{(4)}(x) = -\\frac{6}{x^4}",
+          },
+          {
+            label: 'Bước 2: Lập đa thức Taylor T₃(x)',
+            content: 'Thay f⁽ᵏ⁾(1)/k! vào công thức khai triển quanh x₀ = 1.',
+            latex: 'T_3(x) = (x - 1) - \\frac{(x - 1)^2}{2} + \\frac{(x - 1)^3}{3}',
+          },
+          {
+            label: 'Bước 3: Tính xấp xỉ T₃(1.2)',
+            content: 'Thay x − 1 = 0.2 (giá trị thực ln(1.2) ≈ 0.18232).',
+            latex: 'T_3(1.2) = 0.2 - \\frac{0.04}{2} + \\frac{0.008}{3} \\approx 0.18267',
+          },
+          {
+            label: 'Bước 4: Ước lượng sai số Lagrange trên [1, 1.2]',
+            content: 'Trên [1, 1.2], |f⁽⁴⁾(t)| = 6/t⁴ đạt lớn nhất M = 6 tại t = 1 (sai số thực ~0.00035 < 0.0004).',
+            latex: '|R_3(1.2)| \\le \\frac{6\\cdot (0.2)^4}{4!} = \\frac{6}{24}\\cdot 0.0016 = 0.0004',
+          },
+        ],
+        finalAnswer: 'T₃(x) = (x − 1) − (x − 1)²/2 + (x − 1)³/3; ln(1.2) ≈ 0.18267 với sai số không quá 0.0004.',
+      },
+      {
+        id: 'c1-taylor-ex2',
+        problemStatement: 'Tính giới hạn dạng vô định 0/0 bằng khai triển Maclaurin: L = lim_{x→0} [eˣ − 1 − x − x²/2] / [x − sin(x)].',
+        steps: [
+          {
+            label: 'Bước 1: Khai triển tử số đến bậc 3',
+            content: 'Giữ đến x³ vì các bậc 0, 1, 2 bị triệt tiêu hoàn toàn.',
+            latex: 'e^x - 1 - x - \\frac{x^2}{2} = \\frac{x^3}{3!} + O(x^4) = \\frac{x^3}{6} + O(x^4)',
+          },
+          {
+            label: 'Bước 2: Khai triển mẫu số đến bậc 3',
+            content: 'Thay sin(x) = x − x³/6 + O(x⁵) vào x − sin(x).',
+            latex: 'x - \\sin x = \\frac{x^3}{6} + O(x^5)',
+          },
+          {
+            label: 'Bước 3: Rút gọn x³ và lấy giới hạn',
+            content: 'Chia cả tử và mẫu cho x³ rồi cho x → 0.',
+            latex: 'L = \\lim_{x \\to 0} \\frac{\\frac{1}{6} + O(x)}{\\frac{1}{6} + O(x^2)} = 1',
+          },
+        ],
+        finalAnswer: 'L = 1 (nhanh gọn hơn dùng quy tắc L’Hôpital 3 lần liên tiếp).',
       },
     ],
   },
@@ -1042,11 +1768,21 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Cách đọc bản đồ đường mức',
-        body: 'Giống bản đồ địa hình leo núi, nơi các đường mức nằm sát nhau nghĩa là sườn dốc rất đứng (đạo hàm lớn). Các vòng tròn đồng tâm thường báo hiệu đỉnh núi hoặc thung lũng.',
+        body: 'Với hàm hai biến z = f(x, y), đường mức ứng với cao độ k là tập Cₖ = {(x, y) ∈ D : f(x, y) = k} — hình chiếu xuống đáy Oxy của giao tuyến giữa mặt cong và mặt phẳng ngang z = k. Trên mô phỏng, bật "Hiện mặt phẳng cắt z = k" màu xanh lá rồi bấm "Quét mức z = k": nơi các đường mức (với bước Δk đều) nằm sát nhau là sườn dốc đứng (đạo hàm riêng lớn), vùng thưa là địa hình thoai thoải, còn các vòng tròn đồng tâm bao quanh đỉnh (Gaussian) hoặc đáy (Paraboloid). Ví dụ với mặt Gaussian f(x, y) = e^{−(x²+y²)}, đường mức e^{−r²} = k có bán kính r = √(−ln k): tại k = 0.8 được r ≈ 0.472, còn tại k = 0.2 được r ≈ 1.269 (với k > 1 tập mức rỗng vì e^{−r²} ≤ 1). Lưu ý tránh nhầm đường mức z = k với vết x = k hoặc y = k; và hai đường mức của hai cao độ khác nhau k₁ ≠ k₂ không bao giờ được phép cắt nhau đối với hàm đơn trị.',
+        latex: 'C_k = \\{(x,y) \\in D : f(x,y) = k\\}',
       },
       {
         heading: 'Nhận diện mặt bậc hai quen thuộc',
-        body: 'x² + y² tạo chảo Paraboloid tròn xoay với đường mức là đường tròn. x² − y² tạo yên ngựa với đường mức là các nhánh hyperbol (và hai đường thẳng cắt nhau tại k = 0).',
+        body: 'Hai mặt bậc hai tiêu biểu nhất trong giải tích nhiều biến là paraboloid elliptic z = x²/a² + y²/b² (mặt chảo mở lên, đường mức là họ elip/tròn đồng tâm) và paraboloid hyperbolic z = x²/a² − y²/b² (mặt yên ngựa, đường mức là họ hyperbol). Hãy chọn preset "Yên ngựa z=k" trong mô phỏng và kéo k đổi dấu qua 0: với k > 0 các nhánh hyperbol cắt trục Ox, tại k = 0 giao tuyến suy biến thành hai đường thẳng y = ±x tạo chữ X, còn khi k < 0 cặp hyperbol xoay 90° sang cắt trục Oy. Ví dụ với z = x² − y²: k = 1 cho x² − y² = 1 qua (±1, 0), k = 0 cho (x − y)(x + y) = 0, và k = −1 cho y² − x² = 1 qua (0, ±1). Cẩn thận tránh kết luận một mặt là paraboloid chỉ dựa vào một vết duy nhất: tại mặt yên ngựa, vết y = 0 là parabol quay lên z = x² nhưng vết x = 0 lại là parabol quay xuống z = −y².',
+      },
+      {
+        heading: 'Miền xác định và phân biệt đồ thị 3D với đường mức',
+        body: 'Miền xác định D của f(x, y) là tập mọi điểm (x, y) ∈ ℝ² sao cho biểu thức f(x, y) có nghĩa; đồ thị hàm là mặt cong nằm trong không gian ℝ³, trong khi toàn bộ họ đường mức nằm trong mặt phẳng Oxy (ℝ²). Bốn mặt cong mặc định trong mô phỏng (Sóng tròn, Paraboloid, Yên ngựa, Gaussian) đều có D = ℝ² nên mặt phẳng z = k cắt liên tục trên toàn miền hiển thị; riêng các hàm chứa căn hoặc logarit sẽ chỉ "treo" phía trên phần miền D thỏa điều kiện. Ví dụ hàm f(x, y) = √(4 − x² − y²) có miền xác định là hình tròn đóng D: x² + y² ≤ 4; đồ thị là nửa trên mặt cầu bán kính 2 (z ≥ 0), và đường mức ứng với k = 1 là đường tròn x² + y² = 3 (bán kính √3 ≈ 1.732). Lỗi thường gặp là nhầm bất đẳng thức đóng và mở: với ln(4 − x² − y²) hay 1/√(4 − x² − y²) phải lấy x² + y² < 4 (không có dấu bằng).',
+      },
+      {
+        heading: 'Giới hạn của hàm hai biến & phép thử hai đường cong',
+        body: 'Hàm f(x, y) có giới hạn L khi (x, y) → (x₀, y₀) nếu f(x, y) hội tụ về cùng một giá trị L theo MỌI đường dẫn trong miền xác định tiến về (x₀, y₀); chỉ cần tìm được hai đường dẫn cho hai kết quả khác nhau thì giới hạn không tồn tại. Trên mô phỏng, một mặt liền mạch tại gốc O(0, 0) như Gaussian hay Yên ngựa có độ cao tiến về đúng f(0, 0) theo mọi hướng tiếp cận, còn hàm gián đoạn sẽ tạo khe nứt hoặc độ dốc khác nhau theo từng đường cong. Ví dụ xét lim_{(x,y)→(0,0)} xy/(x² + y²): dọc trục Ox (y = 0) ta có f(x, 0) = 0 → 0, nhưng dọc y = x ta có f(x, x) = x²/(2x²) = 1/2 → 1/2; vì 0 ≠ 1/2 nên giới hạn không tồn tại. Sai lầm kinh điển là tưởng thử mọi đường thẳng y = kx đều cho 0 thì giới hạn bằng 0: phản ví dụ f(x, y) = xy²/(x² + y⁴) tiến về 0 trên mọi đường thẳng y = kx nhưng dọc parabol x = y² lại bằng 1/2.',
+        latex: '\\lim_{(x,y)\\to(0,0)} \\frac{xy}{x^2+y^2} \\text{ không tồn tại}',
       },
     ],
     intuition: 'Bấm phát "Quét mức z = k" trên mặt Yên ngựa để thấy hai cặp nhánh hyperbol chạm nhau thành chữ X đúng tại k = 0 rồi đổi hướng!',
@@ -1062,6 +1798,52 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Phương trình x² − y² = k (với k ≠ 0) là phương trình chính tắc của họ đường hyperbol.',
     },
+    workedExamples: [
+      {
+        id: 'c2-surface-ex1',
+        problemStatement: 'Tìm miền xác định D và mô tả các đường mức ứng với cao độ k = 0, k = 1, k = 2 của hàm số f(x, y) = √(9 − x² − y²).',
+        steps: [
+          {
+            label: 'Bước 1: Tìm miền xác định D',
+            content: 'Biểu thức dưới dấu căn bậc hai phải không âm, cho một hình tròn đóng tâm O bán kính 3 trên mặt phẳng Oxy.',
+            latex: '9 - x^2 - y^2 \\ge 0 \\iff x^2 + y^2 \\le 9',
+          },
+          {
+            label: 'Bước 2: Lập phương trình đường mức Cₖ',
+            content: 'Do 0 ≤ f(x, y) ≤ 3, bình phương hai vế f(x, y) = k thu được họ đường tròn đồng tâm.',
+            latex: 'x^2 + y^2 = 9 - k^2 \\qquad (0 \\le k \\le 3)',
+          },
+          {
+            label: 'Bước 3: Thế các cao độ k = 0, 1, 2',
+            content: 'Khi k tăng dần từ 0 lên 3, bán kính đường mức thu nhỏ dần về đỉnh (0, 0, 3) của nửa trên mặt cầu.',
+            latex: 'k=0: r=3; \\qquad k=1: r=2\\sqrt{2}\\approx 2.83; \\qquad k=2: r=\\sqrt{5}\\approx 2.24',
+          },
+        ],
+        finalAnswer: 'Miền xác định D: x² + y² ≤ 9; các đường mức là những đường tròn tâm O bán kính 3, 2√2 và √5.',
+      },
+      {
+        id: 'c2-surface-ex2',
+        problemStatement: 'Chứng minh giới hạn L = lim_{(x,y)→(0,0)} (x² − y²) / (x² + y²) không tồn tại.',
+        steps: [
+          {
+            label: 'Bước 1: Tiếp cận gốc tọa độ dọc trục hoành Ox (y = 0)',
+            content: 'Thay y = 0 với x ≠ 0 vào biểu thức hàm số rồi lấy giới hạn khi x → 0.',
+            latex: 'f(x, 0) = \\frac{x^2}{x^2} = 1 \\xrightarrow{x \\to 0} 1',
+          },
+          {
+            label: 'Bước 2: Tiếp cận gốc tọa độ dọc trục tung Oy (x = 0)',
+            content: 'Thay x = 0 với y ≠ 0 vào biểu thức hàm số rồi lấy giới hạn khi y → 0.',
+            latex: 'f(0, y) = \\frac{-y^2}{y^2} = -1 \\xrightarrow{y \\to 0} -1',
+          },
+          {
+            label: 'Bước 3: Đối chiếu hai kết quả',
+            content: 'Tồn tại hai đường dẫn cùng tiến về (0, 0) nhưng cho hai giá trị giới hạn khác nhau (1 ≠ −1).',
+            latex: 'L_1 = 1 \\neq L_2 = -1',
+          },
+        ],
+        finalAnswer: 'Giới hạn lim_{(x,y)→(0,0)} (x² − y²)/(x² + y²) không tồn tại.',
+      },
+    ],
   },
   {
     id: 'c2-gradient',
@@ -1112,12 +1894,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Mặt phẳng tiếp xúc (Xấp xỉ tuyến tính)',
-        body: 'Hai đường cong vết theo phương x và phương y xác định hai vectơ tiếp tuyến tại điểm M(x₀, y₀, z₀). Mặt phẳng đi qua hai tiếp tuyến đó là mặt phẳng tiếp xúc với pháp tuyến n = (−fₓ, −fᵧ, 1).',
+        body: 'Nếu f(x, y) khả vi tại (x₀, y₀), mặt phẳng đi qua M₀(x₀, y₀, z₀) (z₀ = f(x₀, y₀)) và chứa hai vectơ tiếp tuyến theo phương x là (1, 0, fₓ) và phương y là (0, 1, fᵧ) là mặt phẳng tiếp xúc với vectơ pháp tuyến n = (−fₓ, −fᵧ, 1). Trên mô phỏng, tấm phẳng xanh lá áp sát mặt cong tại M₀ và mũi tên xanh dương n vuông góc hoàn toàn với tấm phẳng đó, cho phép xấp xỉ tuyến tính L(x, y) = z₀ + fₓ(x − x₀) + fᵧ(y − y₀) quanh điểm tiếp xúc. Ví dụ với mặt paraboloid z = x² + y² tại (1, 2): z₀ = 5, fₓ = 2, fᵧ = 4 ⇒ tiếp diện là z = 2x + 4y − 5 (n = (−2, −4, 1)); tại (1.05, 1.98) tiếp diện cho 5.02 so với giá trị thực 1.05² + 1.98² = 5.0229 (sai lệch chỉ 0.0029). Lưu ý tránh nhầm dấu pháp tuyến thành (fₓ, fᵧ, 1), và nhớ rằng chỉ tồn tại fₓ, fᵧ thôi chưa đủ để suy ra khả vi (cần fₓ, fᵧ liên tục gần điểm đang xét).',
         latex: 'z - z_0 = f_x(x_0, y_0)(x - x_0) + f_y(x_0, y_0)(y - y_0)',
       },
       {
         heading: 'Nguyên lý tối ưu hóa (Gradient Descent)',
-        body: 'Đạo hàm theo hướng đạt cực đại bằng ||∇f|| khi đi cùng chiều Gradient, và cực tiểu bằng −||∇f|| khi đi ngược chiều (−∇f). Mọi thuật toán học máy hiện đại đều bước theo hướng −∇f để xuống đáy hàm mất mát.',
+        body: 'Với hàm khả vi tại (x₀, y₀), vectơ gradient ∇f = (fₓ, fᵧ) nằm trong mặt đáy Oxy, và đạo hàm theo hướng vectơ đơn vị u (||u|| = 1) là D_u f = ∇f · u = ||∇f|| cos(θ). Vì −1 ≤ cos(θ) ≤ 1, D_u f đạt cực đại ||∇f|| khi u cùng hướng ∇f và cực tiểu −||∇f|| khi đi ngược hướng −∇f — nguyên lí nền tảng của thuật toán Gradient Descent xₖ₊₁ = xₖ − η∇f(xₖ) trong học máy. Trên mô phỏng, xoay góc hướng u (mũi tên cam) trùng với ∇f (mũi tên đỏ) để quan sát D_u f đạt cực đại, hoặc xoay ngược 180° để đi xuống dốc nhanh nhất. Ví dụ với f(x, y) = x² + y² tại (1, −2): ∇f = (2, −4), ||∇f|| = √20 = 2√5 ≈ 4.472; hướng tăng nhanh nhất là u = (1/√5, −2/√5) cho D_u f = 2√5, còn hướng −u cho −2√5. Sai lầm rất phổ biến là quên chuẩn hóa vectơ hướng v thành vectơ đơn vị u = v/||v|| trước khi nhân vô hướng với ∇f.',
+        latex: 'D_{\\vec{u}} f = \\nabla f \\cdot \\vec{u} = \\|\\nabla f\\| \\cos\\theta \\qquad (\\|\\vec{u}\\| = 1)',
+      },
+      {
+        heading: 'Tính trực giao giữa Gradient và đường mức',
+        body: 'Tại mọi điểm (x₀, y₀) có ∇f(x₀, y₀) ≠ 0, vectơ gradient luôn vuông góc 90° với tiếp tuyến của đường mức đi qua điểm đó. Chứng minh rất ngắn gọn: dọc theo đường cong mức r(t) thỏa f(r(t)) = k, lấy đạo hàm hai vế theo t thu được ∇f(r(t)) · r′(t) = 0 ⇒ ∇f ⊥ r′(t). Trong mô phỏng (preset "Sườn đồi Gaussian" hoặc "Lòng chảo Paraboloid"), mũi tên đỏ ∇f luôn hướng theo phương bán kính vào/ra tâm, cắt vuông góc các đường tròn mức đồng tâm. Ví dụ xét f(x, y) = x² + 4y² tại M(2, 1) thuộc đường mức elip x² + 4y² = 8: ∇f(2, 1) = (4, 8), phương trình tiếp tuyến đường mức là 4(x − 2) + 8(y − 1) = 0 ⇔ x + 2y = 4 có vectơ chỉ phương t = (2, −1); kiểm tra tích vô hướng ∇f · t = 4·2 + 8·(−1) = 0. Tránh mắc bẫy nghĩ ∇f chạy dọc đường mức (trên đường mức độ cao không đổi nên D_u f = 0).',
+        latex: '\\nabla f(x_0, y_0) \\perp \\vec{r}\\,\'(t_0) \\iff \\nabla f \\cdot \\vec{r}\\,\'(t_0) = 0',
+      },
+      {
+        heading: 'Quy tắc dây chuyền & định lí Schwarz (fₓᵧ = fᵧₓ)',
+        body: 'Nếu z = f(x, y) khả vi và x = x(t), y = y(t) khả vi thì đạo hàm hàm hợp là dz/dt = fₓ(dx/dt) + fᵧ(dy/dt). Theo định lí Schwarz (Clairaut), nếu các đạo hàm riêng hỗn hợp fₓᵧ và fᵧₓ liên tục quanh (x₀, y₀) thì thứ tự lấy đạo hàm không quan trọng: fₓᵧ = fᵧₓ — đảm bảo ma trận Hessian của các hàm trơn luôn đối xứng. Khi kéo con trỏ (x₀, y₀) theo một quỹ đạo trên mặt cong trong mô phỏng, tốc độ đổi độ cao dz/dt chính là tổng đóng góp từ dịch chuyển theo x và theo y. Ví dụ với f(x, y) = x³y + e^{2y}: ta có fₓᵧ = ∂/∂y(3x²y) = 3x² và fᵧₓ = ∂/∂x(x³ + 2e^{2y}) = 3x² (bằng nhau); dọc quỹ đạo x = t, y = 2t tại t = 1 ((x, y) = (1, 2)): dz/dt = 6·1 + (1 + 2e⁴)·2 = 8 + 4e⁴. Lưu ý tránh bỏ sót một trong hai số hạng khi dùng quy tắc dây chuyền, hoặc quên coi biến còn lại như hằng số khi tính đạo hàm riêng.',
       },
     ],
     intuition: 'Xoay góc hướng u sao cho mũi tên cam trùng với mũi tên đỏ ∇f dưới mặt đáy: giá trị đạo hàm hướng D_u f sẽ đạt đỉnh bằng đúng ||∇f||!',
@@ -1146,6 +1938,57 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Góc lệch',
         recommendedParams: { surfIdx: 3, x0: 0.9, y0: 0.6, dirAngle: 215 },
         recommendedCamera: 'default',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'c2-gradient-ex1',
+        problemStatement: 'Cho f(x, y) = x²y + e^{x−y} tại M₀(1, 1). Hãy tính gradient ∇f(1, 1), đạo hàm theo hướng vectơ v = (3, 4) và lập phương trình mặt phẳng tiếp xúc.',
+        steps: [
+          {
+            label: 'Bước 1: Tính z₀ và hai đạo hàm riêng tại (1, 1)',
+            content: 'Tính fₓ và fᵧ (nhớ coi biến còn lại là hằng số) rồi thế x = 1, y = 1.',
+            latex: 'z_0 = 2,\\quad f_x = 2xy + e^{x-y} \\Rightarrow f_x(1,1)=3,\\quad f_y = x^2 - e^{x-y} \\Rightarrow f_y(1,1)=0',
+          },
+          {
+            label: 'Bước 2: Chuẩn hóa vectơ chỉ hướng v = (3, 4)',
+            content: 'Độ dài ‖v‖ = √(3² + 4²) = 5 nên bắt buộc chia cho 5 để tạo vectơ đơn vị u.',
+            latex: '\\vec{u} = \\frac{\\vec{v}}{\\|\\vec{v}\\|} = \\left(\\frac{3}{5}, \\frac{4}{5}\\right)',
+          },
+          {
+            label: 'Bước 3: Tính đạo hàm theo hướng D_u f(1, 1)',
+            content: 'Nhân vô hướng gradient ∇f(1, 1) = (3, 0) với vectơ đơn vị u.',
+            latex: 'D_{\\vec{u}}f(1,1) = (3, 0)\\cdot\\left(\\frac{3}{5}, \\frac{4}{5}\\right) = \\frac{9}{5} = 1.8',
+          },
+          {
+            label: 'Bước 4: Viết phương trình mặt phẳng tiếp xúc',
+            content: 'Áp dụng z − z₀ = fₓ(1,1)(x − 1) + fᵧ(1,1)(y − 1).',
+            latex: 'z - 2 = 3(x - 1) + 0(y - 1) \\iff z = 3x - 1',
+          },
+        ],
+        finalAnswer: '∇f(1, 1) = (3, 0), D_u f(1, 1) = 9/5 = 1.8 và tiếp diện là z = 3x − 1.',
+      },
+      {
+        id: 'c2-gradient-ex2',
+        problemStatement: 'Tìm hướng tăng nhanh nhất, độ dốc cực đại và phương trình tiếp tuyến của đường mức đi qua P(1, 2) của hàm f(x, y) = 2x² + y².',
+        steps: [
+          {
+            label: 'Bước 1: Tính vectơ gradient ∇f(1, 2)',
+            content: 'Gradient luôn vuông góc với đường mức đi qua P(1, 2).',
+            latex: '\\nabla f(x, y) = (4x, 2y) \\implies \\nabla f(1, 2) = (4, 4)',
+          },
+          {
+            label: 'Bước 2: Tìm độ dốc cực đại và vectơ đơn vị u',
+            content: 'Hướng tăng nhanh nhất trùng chiều ∇f với độ lớn bằng chuẩn Euclid của ∇f.',
+            latex: '\\|\\nabla f(1, 2)\\| = \\sqrt{16 + 16} = 4\\sqrt{2}, \\qquad \\vec{u} = \\left(\\frac{1}{\\sqrt{2}}, \\frac{1}{\\sqrt{2}}\\right)',
+          },
+          {
+            label: 'Bước 3: Viết phương trình tiếp tuyến đường mức',
+            content: 'Dùng ∇f(1, 2) làm vectơ pháp tuyến của tiếp tuyến đường mức 2x² + y² = 6 tại (1, 2).',
+            latex: '4(x - 1) + 4(y - 2) = 0 \\iff x + y = 3',
+          },
+        ],
+        finalAnswer: 'Hướng tăng nhanh nhất u = (1/√2, 1/√2), độ dốc cực đại 4√2 ≈ 5.66, tiếp tuyến đường mức là x + y = 3.',
       },
     ],
   },
@@ -1193,12 +2036,22 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Định lý Fubini (Tính bằng tích phân lặp)',
-        body: 'Trên miền hình chữ nhật D = [a,b] × [c,d], tích phân bội hai được tách thành hai tích phân một biến liên tiếp và ta có thể đổi thứ tự lấy tích phân tùy theo biểu thức nào dễ hơn.',
-        latex: '\\iint_D f(x,y)\\,dA = \\int_a^b \\left(\\int_c^d f(x,y)\\,dy\\right)dx',
+        body: 'Tích phân bội hai ∬_D f(x, y)dA là giới hạn tổng Riemann kép ∑∑ f(xᵢ*, yⱼ*)ΔxΔy khi mật độ lưới tăng vô hạn (với f ≥ 0, đó chính là thể tích dưới mặt cong z = f(x, y)). Theo định lí Fubini, nếu f liên tục trên miền chữ nhật D = [a, b] × [c, d], ta tính được bằng hai tích phân một biến lặp theo thứ tự tùy ý. Trên mô phỏng, kéo mật độ lưới từ 6×6 (36 cột) lên 20×20 (400 cột) để thấy các cột xanh lấp kín khối thể tích: tích phân trong tính diện tích một lát cột song song trục Oy, còn tích phân ngoài cộng dồn các lát đó dọc trục Ox. Ví dụ tính ∬_D (x + 2y)dA trên [0, 2] × [0, 3]: tích phân theo y trước được ∫₀³ (x + 2y)dy = [xy + y²]₀³ = 3x + 9, rồi theo x được ∫₀² (3x + 9)dx = 6 + 18 = 24 (đổi thứ tự cũng cho 24). Sai lầm thường gặp là không coi biến ngoài là hằng số khi lấy nguyên hàm bên trong, hoặc giữ nguyên cận biến thiên khi đổi thứ tự trên miền không phải hình chữ nhật.',
+        latex: '\\iint_D f(x,y)\\,dA = \\int_a^b \\left(\\int_c^d f(x,y)\\,dy\\right)dx = \\int_c^d \\left(\\int_a^b f(x,y)\\,dx\\right)dy',
       },
       {
         heading: 'Đổi biến sang tọa độ cực',
-        body: 'Khi miền D là hình tròn hoặc hình vành khăn, dùng x = r cosθ, y = r sinθ và đừng quên nhân thêm định thức Jacobian r: dA = r dr dθ.',
+        body: 'Với phép đổi biến sang tọa độ cực x = r cos θ, y = r sin θ (r ≥ 0), định thức Jacobian là J = ∂(x, y)/∂(r, θ) = r(cos²θ + sin²θ) = r, nên phần tử diện tích phải nhân thêm r: dA = r dr dθ. Thay vì chia đáy thành lưới ô vuông như mô phỏng Descartes mặc định, tọa độ cực chia đáy thành các mảnh hình quạt rộng góc dθ, dài dr: mảnh càng xa gốc O càng rộng nên diện tích tỉ lệ với r. Ví dụ tính tích phân Gaussian trên đĩa x² + y² ≤ R²: I = ∫₀^{2π} dθ ∫₀^R e^{−r²}·r dr = 2π·[−(1/2)e^{−r²}]₀^R = π(1 − e^{−R²}) (nhờ có thừa số r mà tích phân e^{−r²} tính được sơ cấp; cho R → ∞ thu được kết quả kinh điển ∬_{ℝ²} e^{−(x²+y²)}dA = π). Lỗi phổ biến nhất trong đề thi là quên nhân hệ số Jacobian r, viết sai dA = dr dθ.',
+        latex: '\\iint_D f(x,y)\\,dA = \\iint_{D^*} f(r\\cos\\theta, r\\sin\\theta)\\,r\\,dr\\,d\\theta',
+      },
+      {
+        heading: 'Miền tổng quát Loại I, Loại II & đổi thứ tự tích phân',
+        body: 'Trên miền Loại I (a ≤ x ≤ b, g₁(x) ≤ y ≤ g₂(x)), ta tích phân theo y trước rồi theo x; trên miền Loại II (c ≤ y ≤ d, h₁(y) ≤ x ≤ h₂(y)), ta tích phân theo x trước rồi theo y. Giống như quét lưới cột xanh trong mô phỏng theo từng dải dọc hay từng dải ngang, cả hai đều cho cùng một thể tích, nhưng đổi thứ tự có thể chuyển một tích phân không có nguyên hàm sơ cấp thành bài toán giải nhanh chóng. Ví dụ tính I = ∫₀¹ ∫_x¹ e^{y²}dy dx: vì e^{y²} không có nguyên hàm sơ cấp theo y, vẽ miền tam giác 0 ≤ x ≤ y ≤ 1 rồi đổi sang Loại II: I = ∫₀¹ ∫₀^y e^{y²}dx dy = ∫₀¹ y·e^{y²}dy = [(1/2)e^{y²}]₀¹ = (e − 1)/2 ≈ 0.859. Lưu ý tuyệt đối không đổi chỗ cận một cách máy móc (viết ∫_x¹ ∫₀¹ là sai vì cận của tích phân ngoài cùng luôn phải là hằng số).',
+      },
+      {
+        heading: 'Ứng dụng: diện tích, giá trị trung bình và khối lượng',
+        body: 'Tích phân bội hai có nhiều ý nghĩa vật lí và hình học: khi f ≡ 1 ta thu diện tích S(D) = ∬_D dA; giá trị trung bình của hàm trên D là f̄ = (1/S(D))∬_D f(x, y)dA; còn nếu D là bản phẳng có mật độ khối lượng ρ(x, y) ≥ 0 thì tổng khối lượng là m = ∬_D ρ(x, y)dA. Trên mô phỏng, giá trị trung bình f̄ chính là chiều cao của một khối phẳng ngang có cùng đáy D và có thể tích đúng bằng tổng thể tích các cột Riemann xanh. Ví dụ với mặt paraboloid úp f(x, y) = 4 − x² − y² trên đĩa D: x² + y² ≤ 4 (S(D) = 4π): đổi cực cho V = ∫₀^{2π} dθ ∫₀² (4 − r²)r dr = 2π[2r² − r⁴/4]₀² = 8π, suy ra f̄ = 8π/(4π) = 2 (đúng bằng trung bình giữa đỉnh 4 và viền 0). Cẩn thận với các hàm đổi dấu như "Sóng sin·cos": ∬_D f dA là thể tích có dấu (phần dưới z = 0 mang dấu âm), không phải thể tích hình học thực.',
+        latex: '\\bar{f} = \\frac{1}{S(D)} \\iint_D f(x,y)\\,dA',
       },
     ],
     intuition: 'Tăng mật độ lưới từ 4×4 (16 cột) lên 20×20 (400 cột): bề mặt bậc thang trở nên trơn láng và bám sát mặt cong Gaussian phía trên.',
@@ -1214,6 +2067,52 @@ export const MODULES: ModuleDef[] = [
       correctId: 'b',
       explanation: 'Định thức Jacobian của phép biến đổi cực là ∂(x,y)/∂(r,θ) = r(cos²θ + sin²θ) = r, nên dA = r dr dθ.',
     },
+    workedExamples: [
+      {
+        id: 'c2-double-integral-ex1',
+        problemStatement: 'Tính tích phân lặp I = ∫₀² ∫_{x/2}^{1} cos(y²) dy dx bằng cách đổi thứ tự lấy tích phân.',
+        steps: [
+          {
+            label: 'Bước 1: Xác định miền tích phân D',
+            content: 'Từ cận 0 ≤ x ≤ 2 và x/2 ≤ y ≤ 1, D là tam giác tạo bởi x = 0, y = 1 và y = x/2 (tức x = 2y).',
+            latex: 'D = \\{(x, y) : 0 \\le y \\le 1,\\; 0 \\le x \\le 2y\\}',
+          },
+          {
+            label: 'Bước 2: Đổi sang thứ tự dx trước, dy sau',
+            content: 'Cận ngoài của y luôn là hằng số [0, 1]; cận trong của x chạy từ 0 đến 2y.',
+            latex: 'I = \\int_0^1 \\left(\\int_0^{2y} \\cos(y^2)\\,dx\\right)dy = \\int_0^1 2y\\cos(y^2)\\,dy',
+          },
+          {
+            label: 'Bước 3: Đổi biến u = y² (du = 2y dy) và tính',
+            content: 'Nguyên hàm trở thành hàm sơ cấp sin(y²).',
+            latex: 'I = \\big[\\sin(y^2)\\big]_0^1 = \\sin(1) - \\sin(0) = \\sin(1) \\approx 0.8415',
+          },
+        ],
+        finalAnswer: 'I = sin(1) ≈ 0.8415.',
+      },
+      {
+        id: 'c2-double-integral-ex2',
+        problemStatement: 'Dùng tọa độ cực tính thể tích khối dưới mặt paraboloid z = 9 − x² − y² trên đĩa D: x² + y² ≤ 9 và giá trị trung bình f̄ của hàm trên D.',
+        steps: [
+          {
+            label: 'Bước 1: Chuyển sang tọa độ cực (đừng quên Jacobian r)',
+            content: 'Miền đĩa D có 0 ≤ θ ≤ 2π, 0 ≤ r ≤ 3, và z = 9 − r² với dA = r dr dθ.',
+            latex: 'V = \\int_0^{2\\pi} d\\theta \\int_0^3 (9 - r^2)\\,r\\,dr = 2\\pi \\int_0^3 (9r - r^3)\\,dr',
+          },
+          {
+            label: 'Bước 2: Tính tích phân thể tích V',
+            content: 'Tính nguyên hàm theo r rồi thế cận từ 0 đến 3.',
+            latex: 'V = 2\\pi \\left[\\frac{9r^2}{2} - \\frac{r^4}{4}\\right]_0^3 = 2\\pi\\left(\\frac{81}{2} - \\frac{81}{4}\\right) = \\frac{81\\pi}{2}',
+          },
+          {
+            label: 'Bước 3: Tính giá trị trung bình f̄ = V / S(D)',
+            content: 'Diện tích đĩa bán kính 3 là S(D) = 9π; kết quả đúng bằng trung bình giữa đỉnh z = 9 và vành z = 0.',
+            latex: '\\bar{f} = \\frac{81\\pi / 2}{9\\pi} = \\frac{9}{2} = 4.5',
+          },
+        ],
+        finalAnswer: 'Thể tích V = 81π/2 ≈ 127.23 và giá trị trung bình trên đĩa là f̄ = 4.5.',
+      },
+    ],
   },
   {
     id: 'c2-extrema',
@@ -1262,11 +2161,21 @@ export const MODULES: ModuleDef[] = [
     theory: [
       {
         heading: 'Quy tắc 3 bước tìm cực trị tự do',
-        body: 'Bước 1: Giải hệ phương trình fₓ = 0, fᵧ = 0 tìm tất cả điểm dừng. Bước 2: Lập ma trận Hessian cấp hai và tính D = fₓₓfᵧᵧ − fₓᵧ². Bước 3: Kết luận theo dấu của D và fₓₓ.',
+        body: 'Với hàm f(x, y) có các đạo hàm riêng cấp hai liên tục trên miền mở, điểm dừng M₀ thỏa ∇f(M₀) = 0 (tức fₓ = 0 và fᵧ = 0). Quy trình chuẩn gồm 3 bước: (1) giải hệ fₓ = 0, fᵧ = 0 tìm mọi điểm dừng; (2) lập ma trận Hessian đối xứng H = [[fₓₓ, fₓᵧ], [fₓᵧ, fᵧᵧ]] và tính định thức D = fₓₓfᵧᵧ − fₓᵧ² tại từng điểm dừng; (3) phân loại theo dấu của D và fₓₓ. Trên mô phỏng (mặt "Đa cực trị"), bấm lần lượt 3 preset để đối chiếu vị trí 4 ghim đánh dấu trên mặt cong. Ví dụ khảo sát f(x, y) = x³ − 3x + y³ − 3y: giải fₓ = 3(x² − 1) = 0 và fᵧ = 3(y² − 1) = 0 được x = ±1, y = ±1 ⇒ đủ 4 điểm dừng; có fₓₓ = 6x, fᵧᵧ = 6y, fₓᵧ = 0 nên D = 36xy. Tại (1, 1): D = 36 > 0, fₓₓ = 6 > 0 (cực tiểu, f = −4); tại (−1, −1): D = 36 > 0, fₓₓ = −6 < 0 (cực đại, f = 4); tại (1, −1) và (−1, 1): D = −36 < 0 (yên ngựa, f = 0). Lỗi rất thường gặp là quên ghép chéo nghiệm nên sót mất hai điểm yên ngựa.',
+        latex: 'H = \\begin{bmatrix} f_{xx} & f_{xy} \\\\ f_{xy} & f_{yy} \\end{bmatrix},\\qquad D = \\det(H) = f_{xx}f_{yy} - f_{xy}^2',
       },
       {
         heading: 'Phân loại điểm dừng',
-        body: 'D > 0 & fₓₓ > 0 ⇒ Cực tiểu địa phương (đáy chảo). D > 0 & fₓₓ < 0 ⇒ Cực đại địa phương (đỉnh vòm). D < 0 ⇒ Điểm yên ngựa (một hướng cong lên, một hướng cong xuống). D = 0 ⇒ Chưa kết luận được.',
+        body: 'Vì D = det(H) = λ₁λ₂ và fₓₓ + fᵧᵧ = λ₁ + λ₂ (λ₁, λ₂ là hai trị riêng của Hessian): nếu D > 0 và fₓₓ > 0 (λ₁, λ₂ > 0) ⇒ cực tiểu địa phương; nếu D > 0 và fₓₓ < 0 (λ₁, λ₂ < 0) ⇒ cực đại địa phương; nếu D < 0 (hai trị riêng trái dấu) ⇒ điểm yên ngựa (không phải cực trị); nếu D = 0 ⇒ tiêu chuẩn cấp hai chưa kết luận được. Hình ảnh trực quan ngay trên mô phỏng: ghim xanh lá nằm gọn trong đáy chảo, ghim xanh dương trên đỉnh vòm, còn ghim đỏ ở yên ngựa vừa uốn lên theo một phương vừa uốn xuống theo phương kia. Ví dụ chứng minh D = 0 không thể kết luận: ba hàm f₁ = x⁴ + y⁴, f₂ = −(x⁴ + y⁴) và f₃ = x⁴ − y⁴ đều có điểm dừng (0, 0) và D = 0, nhưng f₁ đạt cực tiểu, f₂ đạt cực đại còn f₃ là yên ngựa. Tuyệt đối tránh bẫy suy diễn ∇f = 0 là cực tiểu hoặc kết luận "không có cực trị" chỉ vì D = 0.',
+      },
+      {
+        heading: 'Cực trị tuyệt đối trên miền đóng, bị chặn (Weierstrass)',
+        body: 'Theo định lí Weierstrass, nếu hàm f(x, y) liên tục trên miền đóng và bị chặn (compact) K ⊂ ℝ² thì f chắc chắn đạt cả giá trị lớn nhất (GTLN) và giá trị nhỏ nhất (GTNN) tuyệt đối trên K. Mọi ứng viên chỉ có thể nằm tại: (1) điểm dừng bên trong int(K), (2) cực trị của f xét dọc từng cạnh biên ∂K, hoặc (3) các điểm góc trên biên ∂K. Hình dung trên mô phỏng nếu cắt một mảnh hình vuông từ mặt "Đa cực trị", điểm cao/thấp nhất có thể không rơi vào các ghim bên trong mà nằm ngay ở mép hoặc góc biên. Ví dụ tìm GTLN, GTNN của f(x, y) = x² + y² − 2x trên đĩa đóng K: x² + y² ≤ 4: trong int(K) có điểm dừng duy nhất (1, 0) với f = −1; trên biên x² + y² = 4 (−2 ≤ x ≤ 2) có f = 4 − 2x, cho cực trị 8 tại (−2, 0) và 0 tại (2, 0). So sánh {−1, 0, 8}: GTNN là −1 tại (1, 0), GTLN là 8 tại (−2, 0). Sai lầm hay gặp là chỉ tìm điểm dừng bên trong mà quên kiểm tra trên biên và các góc.',
+      },
+      {
+        heading: 'Cực trị có điều kiện & Nhân tử Lagrange',
+        body: 'Để tìm cực trị của f(x, y) dưới ràng buộc đẳng thức g(x, y) = c (giả sử ∇g ≠ 0 trên đường cong ràng buộc), ta lập hàm Lagrange L(x, y, λ) = f(x, y) − λ(g(x, y) − c) và giải hệ ∇f = λ∇g cùng g(x, y) = c (3 phương trình, 3 ẩn x, y, λ). Về hình học, cực trị đạt tại điểm đường mức của f tiếp xúc với đường ràng buộc g = c — khi đó pháp tuyến ∇f của đường mức và pháp tuyến ∇g của ràng buộc phải cùng phương (tức ∇f = λ∇g). Ví dụ tìm GTLN, GTNN của f(x, y) = xy trên đường tròn x² + y² = 2: hệ y = 2λx, x = 2λy, x² + y² = 2 (nhận thấy x = 0 ⇒ y = 0 trái ràng buộc nên x, y ≠ 0) cho x² = y² = 1, tức 4 điểm (±1, ±1); suy ra GTLN bằng 1 tại (1, 1), (−1, −1) (λ = 1/2) và GTNN bằng −1 tại (1, −1), (−1, 1) (λ = −1/2). Lưu ý không chia cả hai vế cho x, y hay λ khi chưa xét khả năng chúng bằng 0.',
+        latex: '\\nabla f(x,y) = \\lambda \\nabla g(x,y),\\qquad g(x,y) = c',
       },
     ],
     intuition: 'Trong hàm đa cực trị, bấm lần lượt 3 preset: bạn sẽ quan sát rõ 4 ghim đánh dấu gồm 1 đáy cực tiểu xanh lá, 1 đỉnh cực đại xanh dương và 2 điểm yên ngựa đỏ!',
@@ -1295,6 +2204,52 @@ export const MODULES: ModuleDef[] = [
         deltaMetricLabel: 'Độ lệch z',
         recommendedParams: { surfIdx: 0, x0: 1.0, y0: -1.0 },
         recommendedCamera: 'default',
+      },
+    ],
+    workedExamples: [
+      {
+        id: 'c2-extrema-ex1',
+        problemStatement: 'Tìm và phân loại tất cả điểm dừng của hàm số f(x, y) = x³ − 3xy + y³ bằng tiêu chuẩn Hessian.',
+        steps: [
+          {
+            label: 'Bước 1: Giải hệ điểm dừng fₓ = 0, fᵧ = 0',
+            content: 'Từ 3x² − 3y = 0 rút y = x², thế vào 3y² − 3x = 0 được x(x³ − 1) = 0 ⇒ x = 0 hoặc x = 1.',
+            latex: '\\begin{cases} 3x^2 - 3y = 0 \\\\ 3y^2 - 3x = 0 \\end{cases} \\implies (0, 0) \\;\\text{và}\\; (1, 1)',
+          },
+          {
+            label: 'Bước 2: Lập định thức Hessian D = fₓₓfᵧᵧ − (fₓᵧ)²',
+            content: 'Tính đạo hàm cấp hai: fₓₓ = 6x, fᵧᵧ = 6y, fₓᵧ = −3.',
+            latex: 'D(x, y) = (6x)(6y) - (-3)^2 = 36xy - 9',
+          },
+          {
+            label: 'Bước 3: Phân loại từng điểm dừng',
+            content: 'Tại (0, 0): D = −9 < 0 (yên ngựa). Tại (1, 1): D = 27 > 0 và fₓₓ = 6 > 0 (cực tiểu địa phương).',
+            latex: 'D(0,0) = -9 < 0; \\qquad D(1,1) = 27 > 0,\\; f_{xx}(1,1) = 6 > 0',
+          },
+        ],
+        finalAnswer: '(0, 0) là điểm yên ngựa (f = 0); (1, 1) là điểm cực tiểu địa phương (f = −1).',
+      },
+      {
+        id: 'c2-extrema-ex2',
+        problemStatement: 'Tìm giá trị lớn nhất và nhỏ nhất của f(x, y) = 3x + 4y trên đường tròn x² + y² = 25 bằng phương pháp nhân tử Lagrange.',
+        steps: [
+          {
+            label: 'Bước 1: Lập hệ nhân tử Lagrange ∇f = λ∇g và ràng buộc',
+            content: 'Với g(x, y) = x² + y² = 25, nhận thấy λ ≠ 0 (vì λ = 0 dẫn đến mâu thuẫn 3 = 0).',
+            latex: '3 = 2\\lambda x, \\qquad 4 = 2\\lambda y, \\qquad x^2 + y^2 = 25',
+          },
+          {
+            label: 'Bước 2: Giải tìm λ',
+            content: 'Rút x = 3/(2λ), y = 4/(2λ) thế vào x² + y² = 25.',
+            latex: '\\frac{9 + 16}{4\\lambda^2} = 25 \\iff \\lambda^2 = \\frac{1}{4} \\iff \\lambda = \\pm\\frac{1}{2}',
+          },
+          {
+            label: 'Bước 3: Tính tọa độ và so sánh giá trị f',
+            content: 'Thế lần lượt λ = 1/2 được (3, 4) và λ = −1/2 được (−3, −4); khớp bất đẳng thức Cauchy–Schwarz.',
+            latex: 'f(3, 4) = 25, \\qquad f(-3, -4) = -25',
+          },
+        ],
+        finalAnswer: 'GTLN bằng 25 tại (3, 4) và GTNN bằng −25 tại (−3, −4).',
       },
     ],
   },

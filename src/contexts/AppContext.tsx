@@ -43,6 +43,15 @@ const COMPLETED_STORAGE_KEY = 'toan3d_completed_modules_v1';
 
 export function mapAuthErrorToVi(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
+  const message = (err as { message?: string })?.message ?? '';
+  if (
+    code === 'auth/operation-not-allowed' ||
+    code === 'auth/admin-restricted-operation' ||
+    message.includes('OPERATION_NOT_ALLOWED') ||
+    message.includes('PASSWORD_LOGIN_DISABLED')
+  ) {
+    return 'Đăng ký/đăng nhập bằng Email & Mật khẩu chưa được bật trên dự án Firebase này. Hãy nhấn "Tiếp tục với Google" bên trên để vào ngay, hoặc bật Email/Password trong Firebase Console (Authentication → Sign-in method).';
+  }
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -52,20 +61,30 @@ export function mapAuthErrorToVi(err: unknown): string {
       return 'Email này đã được đăng ký tài khoản. Hãy chuyển sang tab Đăng nhập.';
     case 'auth/weak-password':
       return 'Mật khẩu quá ngắn (cần tối thiểu 6 ký tự).';
+    case 'auth/password-does-not-meet-requirements':
+      return 'Mật khẩu chưa đáp ứng chính sách bảo mật của hệ thống. Vui lòng thêm chữ hoa, số hoặc ký tự đặc biệt.';
     case 'auth/invalid-email':
       return 'Địa chỉ email không hợp lệ.';
+    case 'auth/user-disabled':
+      return 'Tài khoản này đã bị tạm khóa. Vui lòng liên hệ quản trị viên.';
     case 'auth/too-many-requests':
       return 'Bạn thao tác quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.';
     case 'auth/popup-closed-by-user':
       return 'Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất.';
+    case 'auth/cancelled-popup-request':
+      return 'Yêu cầu đăng nhập Google đã bị hủy. Vui lòng thử lại.';
     case 'auth/popup-blocked':
       return 'Trình duyệt đang chặn cửa sổ đăng nhập. Vui lòng cho phép pop-up cho trang này.';
-    case 'auth/operation-not-allowed':
-      return 'Phương thức Email/Mật khẩu chưa được bật trong Firebase Console. Bạn có thể đăng nhập nhanh bằng Google, hoặc bật Email/Password trong Authentication → Sign-in method.';
+    case 'auth/unauthorized-domain':
+      return 'Tên miền hiện tại chưa được cấp phép trong Firebase Authentication (Authorized domains).';
+    case 'auth/configuration-not-found':
+      return 'Cấu hình Firebase Authentication chưa sẵn sàng. Vui lòng kiểm tra lại dự án Firebase.';
+    case 'auth/invalid-api-key':
+      return 'Khóa cấu hình Firebase không hợp lệ.';
     case 'auth/network-request-failed':
       return 'Lỗi kết nối mạng. Vui lòng kiểm tra Internet và thử lại.';
     default:
-      return 'Không thể hoàn tất thao tác tài khoản. Vui lòng thử lại.';
+      return 'Không thể hoàn tất thao tác tài khoản. Vui lòng thử lại hoặc đăng nhập bằng Google.';
   }
 }
 
@@ -137,6 +156,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const pendingSaveTimerRef = useRef<number | null>(null);
   const lastSavedJsonRef = useRef<string>('');
   const completedRef = useRef<ModuleId[]>(loadLocalCompleted());
+  const pendingRegistrationRef = useRef<{ displayName: string; role: UserRole } | null>(null);
 
   settingsRef.current = settings;
   userRef.current = user;
@@ -238,11 +258,14 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     const docRef = doc(db, 'users', u.uid);
     const localSettings = loadLocalSettings();
     const localCompleted = loadLocalCompleted();
+    const pendingReg = pendingRegistrationRef.current;
 
+    let opType = OperationType.GET;
     setSyncStatus('syncing');
     try {
       const snap = await getDoc(docRef);
       if (snap.exists()) {
+        pendingRegistrationRef.current = null;
         const data = snap.data() as Partial<CloudProfile> & Record<string, unknown>;
         const cloudSettings = sanitizeSettings({
           themeMode: data.themeMode as AppSettings['themeMode'],
@@ -287,51 +310,60 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // First-time sign-in: create profile document using current local preferences
-      const safeName = (u.displayName || u.email?.split('@')[0] || 'Học viên')
+      // First-time sign-in: create profile document using pending registration info or local preferences
+      const safeName = (
+        pendingReg?.displayName ||
+        u.displayName ||
+        u.email?.split('@')[0] ||
+        'Học viên'
+      )
         .trim()
         .slice(0, 80);
+      const effectiveRole: UserRole = pendingReg?.role ?? localSettings.role;
+      const mergedInitialSettings = sanitizeSettings({ ...localSettings, role: effectiveRole });
       const safeEmail = (u.email || '').slice(0, 160);
       const safePhoto = (u.photoURL || '').slice(0, 500);
-      const initialCompleted = localSettings.syncProgressCloud ? localCompleted.slice(0, 30) : [];
+      const initialCompleted = mergedInitialSettings.syncProgressCloud
+        ? localCompleted.slice(0, 30)
+        : [];
 
+      opType = OperationType.CREATE;
       await setDoc(docRef, {
         uid: u.uid,
         displayName: safeName,
         email: safeEmail,
         photoURL: safePhoto,
-        role: localSettings.role,
-        institution: localSettings.institution.slice(0, 120),
-        themeMode: localSettings.themeMode,
-        autoLightStartHour: Math.round(localSettings.autoLightStartHour),
-        autoDarkStartHour: Math.round(localSettings.autoDarkStartHour),
-        fontScale: localSettings.fontScale,
-        showGridByDefault: localSettings.showGridByDefault,
-        animationSpeed: localSettings.animationSpeed,
-        reducedMotion: localSettings.reducedMotion,
-        socraticByDefault: localSettings.socraticByDefault,
-        autoSaveCustomLabs: localSettings.autoSaveCustomLabs,
-        syncProgressCloud: localSettings.syncProgressCloud,
+        role: mergedInitialSettings.role,
+        institution: mergedInitialSettings.institution.slice(0, 120),
+        themeMode: mergedInitialSettings.themeMode,
+        autoLightStartHour: Math.round(mergedInitialSettings.autoLightStartHour),
+        autoDarkStartHour: Math.round(mergedInitialSettings.autoDarkStartHour),
+        fontScale: mergedInitialSettings.fontScale,
+        showGridByDefault: mergedInitialSettings.showGridByDefault,
+        animationSpeed: mergedInitialSettings.animationSpeed,
+        reducedMotion: mergedInitialSettings.reducedMotion,
+        socraticByDefault: mergedInitialSettings.socraticByDefault,
+        autoSaveCustomLabs: mergedInitialSettings.autoSaveCustomLabs,
+        syncProgressCloud: mergedInitialSettings.syncProgressCloud,
         completedIds: initialCompleted,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
+      pendingRegistrationRef.current = null;
+      setSettings(mergedInitialSettings);
       setProfileDisplayName(safeName);
       setProfilePhotoURL(safePhoto);
       lastSavedJsonRef.current = JSON.stringify({
-        s: localSettings,
+        s: mergedInitialSettings,
         c: initialCompleted,
         n: safeName,
       });
       setSyncStatus('synced');
     } catch (error) {
+      pendingRegistrationRef.current = null;
       setSyncStatus('error');
-      handleFirestoreError(
-        error,
-        OperationType.GET,
-        docPath,
-      );
+      handleFirestoreError(error, opType, docPath);
     }
   }, []);
 
@@ -406,20 +438,26 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
 
   const registerWithEmail = useCallback(
     async (displayName: string, email: string, password: string, role: UserRole) => {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       const safeName = displayName.trim().slice(0, 80) || 'Học viên';
-      await updateProfile(cred.user, { displayName: safeName });
-      setProfileDisplayName(safeName);
-      setSettings((prev) => sanitizeSettings({ ...prev, role }));
-
-      let verificationSent = false;
+      pendingRegistrationRef.current = { displayName: safeName, role };
       try {
-        await sendEmailVerification(cred.user);
-        verificationSent = true;
-      } catch {
-        verificationSent = false;
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await updateProfile(cred.user, { displayName: safeName });
+        setProfileDisplayName(safeName);
+        setSettings((prev) => sanitizeSettings({ ...prev, role }));
+
+        let verificationSent = false;
+        try {
+          await sendEmailVerification(cred.user);
+          verificationSent = true;
+        } catch {
+          verificationSent = false;
+        }
+        return { verificationSent };
+      } catch (err) {
+        pendingRegistrationRef.current = null;
+        throw err;
       }
-      return { verificationSent };
     },
     [],
   );

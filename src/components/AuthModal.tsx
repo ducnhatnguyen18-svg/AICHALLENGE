@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -38,15 +38,30 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [emailProviderDisabled, setEmailProviderDisabled] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     if (!open) return;
     setTab(initialTab);
     setError(null);
     setSuccess(null);
+    setEmailProviderDisabled(false);
     setPassword('');
     setConfirmPassword('');
   }, [open, initialTab]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -82,12 +97,24 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
       return;
     }
 
+    const checkDisabled = (err: unknown) => {
+      const code = (err as { code?: string })?.code ?? '';
+      const message = (err as { message?: string })?.message ?? '';
+      setEmailProviderDisabled(
+        code === 'auth/operation-not-allowed' ||
+          code === 'auth/admin-restricted-operation' ||
+          message.includes('OPERATION_NOT_ALLOWED') ||
+          message.includes('PASSWORD_LOGIN_DISABLED'),
+      );
+    };
+
     if (tab === 'reset') {
       setBusy(true);
       try {
         await sendResetPassword(cleanEmail);
         setSuccess('Đã gửi liên kết đặt lại mật khẩu vào email của bạn.');
       } catch (err) {
+        checkDisabled(err);
         setError(mapAuthErrorToVi(err));
       } finally {
         setBusy(false);
@@ -110,6 +137,7 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
         return;
       }
       setBusy(true);
+      setEmailProviderDisabled(false);
       try {
         const res = await registerWithEmail(displayName, cleanEmail, password, role);
         setSuccess(
@@ -117,8 +145,12 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
             ? 'Tạo tài khoản thành công! Chúng tôi đã gửi email xác minh.'
             : 'Tạo tài khoản thành công!',
         );
-        window.setTimeout(() => onClose(), 700);
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          onClose();
+        }, 700);
       } catch (err) {
+        checkDisabled(err);
         setError(mapAuthErrorToVi(err));
       } finally {
         setBusy(false);
@@ -128,10 +160,12 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
 
     // Login
     setBusy(true);
+    setEmailProviderDisabled(false);
     try {
       await signInWithEmail(cleanEmail, password);
       onClose();
     } catch (err) {
+      checkDisabled(err);
       setError(mapAuthErrorToVi(err));
     } finally {
       setBusy(false);
@@ -188,12 +222,14 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                 <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => {
                       setTab('login');
                       setError(null);
                       setSuccess(null);
+                      setEmailProviderDisabled(false);
                     }}
-                    className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                    className={`rounded-lg py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                       tab === 'login'
                         ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -203,12 +239,14 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                   </button>
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() => {
                       setTab('register');
                       setError(null);
                       setSuccess(null);
+                      setEmailProviderDisabled(false);
                     }}
-                    className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                    className={`rounded-lg py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                       tab === 'register'
                         ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -271,6 +309,7 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                           type="text"
                           value={displayName}
                           onChange={(e) => setDisplayName(e.target.value)}
+                          autoComplete="name"
                           maxLength={80}
                           placeholder="Ví dụ: Nguyễn Minh Đức"
                           className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -285,8 +324,9 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={() => setRole('student')}
-                          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                             role === 'student'
                               ? 'border-blue-500 bg-blue-50 text-blue-800'
                               : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -297,8 +337,9 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                         </button>
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={() => setRole('instructor')}
-                          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
                             role === 'instructor'
                               ? 'border-amber-500 bg-amber-50 text-amber-800'
                               : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -387,9 +428,21 @@ export function AuthModal({ open, initialTab = 'login', onClose }: AuthModalProp
                 )}
 
                 {error && (
-                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-800">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                    <span>{error}</span>
+                  <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-800">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <span>{error}</span>
+                    </div>
+                    {emailProviderDisabled && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleGoogle()}
+                        className="ml-6 inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-900 transition-colors hover:bg-rose-100/60 disabled:opacity-60"
+                      >
+                        Đăng nhập nhanh bằng Google
+                      </button>
+                    )}
                   </div>
                 )}
 
