@@ -36,9 +36,16 @@ import {
   computeCustomLabMetrics,
 } from '../three/buildCustomLabScene';
 import { disposeObject3D } from '../three/helpers';
+import {
+  addMisconceptionTag,
+  loadStudyStats,
+  saveStudyStats,
+  syncStudyStatToCloud,
+  type StudyStatsMap,
+} from '../lib/studyStats';
 import { useAppPreferences } from '../contexts/AppContext';
 import type { CustomLabSpec } from '../types/customLab';
-import type { ParamValues } from '../types/math';
+import type { ModuleId, ParamValues } from '../types/math';
 import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
 import { QrCodeImage } from './QrCodeImage';
@@ -50,6 +57,44 @@ interface CustomLabWorkspaceProps {
   onToggleSave: (lab: CustomLabSpec) => void;
   onOpenOmnibox: () => void;
   onOpenLibrary: () => void;
+  onMisconceptionRecorded?: (nextStats: StudyStatsMap) => void;
+}
+
+function mapCustomLabToModuleId(lab: CustomLabSpec): ModuleId | null {
+  const text = [lab.title, lab.summary, lab.problemStatement, lab.mainFormulaLatex]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  if (lab.topic === 'linear-algebra') {
+    if (/svd|giá trị kỳ dị|singular/.test(text)) return 'la-svd';
+    if (/trị riêng|vectơ riêng|vector riêng|eigen/.test(text)) return 'la-eigen';
+    if (/bình phương nhỏ nhất|least square|hồi quy/.test(text)) return 'la-least-squares';
+    if (/trực giao|hình chiếu|gram-schmidt|orthogonal|projection/.test(text)) return 'la-orthogonal';
+    if (/cơ sở|độc lập tuyến tính|hạng ma trận|basis|span/.test(text)) return 'la-basis';
+    if (/hệ phương trình|khử gauss|cramer|ax\s*=\s*b/.test(text)) return 'la-systems';
+    if (/biến đổi tuyến tính|định thức|\bdet\b|ma trận|transform/.test(text)) return 'la-transform';
+    if (/vectơ|vector|tích có hướng|tích vô hướng|cross product|dot product/.test(text)) return 'la-vectors';
+    return null;
+  }
+
+  if (lab.topic === 'calculus-1') {
+    if (/taylor|maclaurin|chuỗi lũy thừa/.test(text)) return 'c1-taylor';
+    if (/tròn xoay|khối xoay|revolution/.test(text)) return 'c1-revolution';
+    if (/riemann|tích phân|diện tích hình phẳng|integral/.test(text)) return 'c1-riemann';
+    if (/đạo hàm|tiếp tuyến|giới hạn|derivative|tangent|limit/.test(text)) return 'c1-derivative';
+    return null;
+  }
+
+  if (lab.topic === 'calculus-2') {
+    if (/cực trị|yên ngựa|hessian|saddle|extrema/.test(text)) return 'c2-extrema';
+    if (/tích phân kép|double integral|∬|tích phân hai lớp/.test(text)) return 'c2-double-integral';
+    if (/gradient|đạo hàm theo hướng|mặt phẳng tiếp xúc|tiếp diện|∇/.test(text)) return 'c2-gradient';
+    if (/mặt cong|paraboloid|đường mức|contour|surface/.test(text)) return 'c2-surface';
+    return null;
+  }
+
+  return null;
 }
 
 const detectSoftwareGl = (): boolean => {
@@ -84,8 +129,37 @@ export function CustomLabWorkspace({
   onToggleSave,
   onOpenOmnibox,
   onOpenLibrary,
+  onMisconceptionRecorded,
 }: CustomLabWorkspaceProps) {
-  const { settings, effectiveTheme } = useAppPreferences();
+  const { user, settings, effectiveTheme } = useAppPreferences();
+  const recordedLabIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const isFlaggedOrRejected =
+      lab.source === 'ai-flagged' || lab.verification?.verdict === 'rejected';
+    if (!isFlaggedOrRejected || !user?.uid) return;
+    if (recordedLabIdsRef.current.has(lab.id)) return;
+
+    const moduleId = mapCustomLabToModuleId(lab);
+    if (!moduleId) return;
+
+    recordedLabIdsRef.current.add(lab.id);
+    try {
+      const detail = lab.verification?.discrepancy_detail?.trim();
+      const shortTag = (detail || `Cần kiểm chứng lại: ${lab.title}`).slice(0, 140);
+      const current = loadStudyStats();
+      const next = addMisconceptionTag(current, moduleId, shortTag);
+      saveStudyStats(next);
+      onMisconceptionRecorded?.(next);
+      const updatedStat = next[moduleId];
+      if (updatedStat) {
+        void syncStudyStatToCloud(user.uid, moduleId, updatedStat).catch(() => {});
+      }
+    } catch {
+      // Silent side-effect: never block rendering or show errors to user
+    }
+  }, [lab, user?.uid, onMisconceptionRecorded]);
+
   const [params, setParams] = useState<ParamValues>(() => getInitialParams(lab));
   const [deckTab, setDeckTab] = useState<DeckTab>('controls');
   const [showGrid, setShowGrid] = useState(settings.showGridByDefault);

@@ -35,6 +35,9 @@ const StudioGallery = lazy(() =>
 const StudioPlayground = lazy(() =>
   import('./components/StudioPlayground').then((m) => ({ default: m.StudioPlayground })),
 );
+const MyLearningPath = lazy(() =>
+  import('./components/MyLearningPath').then((m) => ({ default: m.MyLearningPath })),
+);
 
 function WorkspaceLoadingFallback({ label = 'Đang tải không gian 3D...' }: { label?: string }) {
   return (
@@ -57,7 +60,7 @@ function ModalLoadingFallback() {
     </div>
   );
 }
-import type { QuickDemoPreset } from './data/remediations';
+import type { CounterexampleRemediation, QuickDemoPreset } from './data/remediations';
 import {
   deleteCustomLabFromStorage,
   loadCustomLabs,
@@ -68,9 +71,12 @@ import { decodeSharedSceneFromSearch, parsePollIdFromSearch } from './lib/sceneS
 import {
   getWeakModules,
   loadStudyStats,
+  loadStudyStatsFromCloud,
+  mergeStudyStats,
   recordChallengeAttempt,
   recordQuizAttempt,
   saveStudyStats,
+  syncStudyStatToCloud,
   type StudyStatsMap,
 } from './lib/studyStats';
 import type { GalleryCreation } from './lib/studioGallery';
@@ -90,7 +96,8 @@ type ViewState =
   | { kind: 'subject'; subjectId: SubjectId }
   | { kind: 'lab'; moduleId: ModuleId }
   | { kind: 'custom-lab'; lab: CustomLabSpec }
-  | { kind: 'studio'; mode: 'gallery' | 'playground'; remixOf?: GalleryCreation | null };
+  | { kind: 'studio'; mode: 'gallery' | 'playground'; remixOf?: GalleryCreation | null }
+  | { kind: 'learning-path' };
 
 function isSameView(a: ViewState, b: ViewState): boolean {
   if (a.kind !== b.kind) return false;
@@ -119,6 +126,8 @@ function getViewLabel(v: ViewState): string {
       return v.lab.title || 'Lab 3D tự tạo';
     case 'studio':
       return v.mode === 'gallery' ? 'Studio Sáng Tạo' : 'Bàn sáng tạo 3D';
+    case 'learning-path':
+      return 'Lộ trình của tôi';
   }
 }
 
@@ -203,6 +212,7 @@ export default function App() {
   });
 
   const [studyStats, setStudyStats] = useState<StudyStatsMap>(() => loadStudyStats());
+  const studyStatsRef = useRef<StudyStatsMap>(studyStats);
   const weakModules = useMemo(() => getWeakModules(studyStats, 4), [studyStats]);
   const [savedLabs, setSavedLabs] = useState<CustomLabSpec[]>(() => loadCustomLabs());
   const [omniboxOpen, setOmniboxOpen] = useState(false);
@@ -266,8 +276,29 @@ export default function App() {
   }, [onCloudCompletedMerge]);
 
   useEffect(() => {
+    studyStatsRef.current = studyStats;
     saveStudyStats(studyStats);
   }, [studyStats]);
+
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!uid) return;
+    let cancelled = false;
+    loadStudyStatsFromCloud(uid)
+      .then((cloud) => {
+        if (cancelled) return;
+        const merged = mergeStudyStats(studyStatsRef.current, cloud);
+        studyStatsRef.current = merged;
+        saveStudyStats(merged);
+        setStudyStats(merged);
+      })
+      .catch(() => {
+        // Ignore cloud sync errors so local study flow stays uninterrupted
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!presenterMode) return;
@@ -399,13 +430,39 @@ export default function App() {
     setChatOpenSignal({ id: Date.now(), socratic: settings.socraticByDefault || undefined });
   }, [settings.socraticByDefault]);
 
-  const handleRecordQuizAttempt = useCallback((moduleId: ModuleId, isCorrect: boolean) => {
-    setStudyStats((prev) => recordQuizAttempt(prev, moduleId, isCorrect));
-  }, []);
+  const handleRecordQuizAttempt = useCallback(
+    (moduleId: ModuleId, isCorrect: boolean) => {
+      const next = recordQuizAttempt(studyStatsRef.current, moduleId, isCorrect);
+      studyStatsRef.current = next;
+      setStudyStats(next);
+      const updatedStat = next[moduleId];
+      if (user?.uid && updatedStat) {
+        try {
+          void syncStudyStatToCloud(user.uid, moduleId, updatedStat).catch(() => {});
+        } catch {
+          // Ignore sync errors so quiz UI is never disrupted
+        }
+      }
+    },
+    [user?.uid],
+  );
 
-  const handleRecordChallengeAttempt = useCallback((moduleId: ModuleId, solved: boolean) => {
-    setStudyStats((prev) => recordChallengeAttempt(prev, moduleId, solved));
-  }, []);
+  const handleRecordChallengeAttempt = useCallback(
+    (moduleId: ModuleId, solved: boolean) => {
+      const next = recordChallengeAttempt(studyStatsRef.current, moduleId, solved);
+      studyStatsRef.current = next;
+      setStudyStats(next);
+      const updatedStat = next[moduleId];
+      if (user?.uid && updatedStat) {
+        try {
+          void syncStudyStatToCloud(user.uid, moduleId, updatedStat).catch(() => {});
+        } catch {
+          // Ignore sync errors so challenge UI is never disrupted
+        }
+      }
+    },
+    [user?.uid],
+  );
 
   const handleStartStudentFlow = useCallback(() => {
     const targetId = weakModules[0]?.moduleId ?? lastModuleId;
@@ -535,6 +592,24 @@ export default function App() {
     [handleSceneActions],
   );
 
+  const handleOpenRemediation = useCallback(
+    (remediation: CounterexampleRemediation) => {
+      handleSceneActions([
+        {
+          moduleId: remediation.moduleId,
+          params: remediation.params,
+          customFormula: remediation.customFormula ?? '',
+          camera: remediation.camera,
+          playAnimation: remediation.playAnimation,
+          ghostId: remediation.ghostId,
+          ghostAction: remediation.ghostId ? 'show' : undefined,
+          summary: remediation.label,
+        },
+      ]);
+    },
+    [handleSceneActions],
+  );
+
   const handleLeaveStudentPoll = useCallback(
     (scene?: {
       moduleId: ModuleId;
@@ -584,10 +659,12 @@ export default function App() {
             ? view.mode === 'gallery'
               ? 'studio-gallery'
               : `studio-playground-${view.remixOf?.id ?? 'new'}`
-            : 'lab';
+            : view.kind === 'learning-path'
+              ? 'learning-path'
+              : 'lab';
 
   const navItems: Array<{
-    id: 'overview' | 'studio' | SubjectId;
+    id: 'overview' | 'studio' | 'learning-path' | SubjectId;
     label: string;
     active: boolean;
     color: string;
@@ -631,6 +708,16 @@ export default function App() {
       color: '#0F766E',
       onClick: () => {
         setView({ kind: 'studio', mode: 'gallery' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      },
+    },
+    {
+      id: 'learning-path',
+      label: 'Lộ trình của tôi',
+      active: view.kind === 'learning-path',
+      color: '#1D4ED8',
+      onClick: () => {
+        setView({ kind: 'learning-path' });
         window.scrollTo({ top: 0, behavior: 'auto' });
       },
     },
@@ -714,13 +801,13 @@ export default function App() {
           </div>
 
           {/* Zone 2: concise single-line text nav links with spring sliding indicator */}
-          <nav className="hidden h-full items-center gap-4 lg:gap-6 md:flex">
+          <nav className="hidden h-full items-center gap-3 lg:gap-5 md:flex">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`relative flex h-full items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative flex h-full items-center text-xs font-medium transition-colors whitespace-nowrap shrink-0 xl:text-sm ${
                   item.active ? '' : 'text-slate-600 hover:text-slate-900'
                 }`}
                 style={item.active ? { color: item.color } : undefined}
@@ -918,6 +1005,7 @@ export default function App() {
                       onToggleSave={handleToggleSaveCustomLab}
                       onOpenOmnibox={() => handleOpenOmnibox()}
                       onOpenLibrary={handleOpenLibrary}
+                      onMisconceptionRecorded={setStudyStats}
                     />
                   </Suspense>
                 </ErrorBoundary>
@@ -969,6 +1057,24 @@ export default function App() {
                   </Suspense>
                 </ErrorBoundary>
               )}
+
+              {view.kind === 'learning-path' && (
+                <ErrorBoundary
+                  resetKey="learning-path"
+                  title="Không thể tải Lộ trình của tôi"
+                  description="Đã xảy ra lỗi khi hiển thị lộ trình ôn tập. Nhấn Đặt lại để thử tải lại trang."
+                  onReset={() => setView({ kind: 'learning-path' })}
+                >
+                  <Suspense fallback={<WorkspaceLoadingFallback label="Đang tải lộ trình ôn tập..." />}>
+                    <MyLearningPath
+                      studyStats={studyStats}
+                      onOpenRemediation={handleOpenRemediation}
+                      onOpenModule={handleOpenModule}
+                      onRequestLogin={() => handleOpenAuth('login')}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
@@ -1011,6 +1117,16 @@ export default function App() {
                   className="transition-colors hover:text-slate-900"
                 >
                   Studio Sáng Tạo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView({ kind: 'learning-path' });
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                  className="transition-colors hover:text-slate-900"
+                >
+                  Lộ trình của tôi
                 </button>
               </div>
             </div>

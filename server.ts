@@ -3126,6 +3126,80 @@ async function startServer() {
     }
   });
 
+  app.post('/api/learning-path/summarize', express.json({ limit: '64kb' }), async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`learning-path-summary:${clientIp}`, 20)) {
+      res.json({ summary: '' });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawModules = Array.isArray(body.weakModules) ? body.weakModules : [];
+    const safeModules = rawModules
+      .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object'))
+      .slice(0, 5)
+      .map((m) => {
+        const title = sanitizeText(m.title, 100);
+        const quizWrong = typeof m.quizWrong === 'number' && Number.isFinite(m.quizWrong) ? Math.max(0, Math.round(m.quizWrong)) : 0;
+        const unsolvedChallenges = typeof m.unsolvedChallenges === 'number' && Number.isFinite(m.unsolvedChallenges) ? Math.max(0, Math.round(m.unsolvedChallenges)) : 0;
+        const tags = Array.isArray(m.misconceptionTags)
+          ? m.misconceptionTags
+              .filter((t): t is string => typeof t === 'string')
+              .map((t) => sanitizeText(t, 120))
+              .filter(Boolean)
+              .slice(0, 5)
+          : [];
+        return { title, quizWrong, unsolvedChallenges, tags };
+      })
+      .filter((m) => m.title.length > 0);
+
+    if (safeModules.length === 0) {
+      res.json({ summary: '' });
+      return;
+    }
+
+    const ai = createAiClient();
+    if (!ai) {
+      res.json({ summary: '' });
+      return;
+    }
+
+    const lines = safeModules.map((m, idx) => {
+      const parts = [
+        `${idx + 1}. ${m.title}`,
+        `sai quiz: ${m.quizWrong}`,
+        `chưa giải challenge: ${m.unsolvedChallenges}`,
+      ];
+      if (m.tags.length > 0) parts.push(`lưu ý: ${m.tags.join('; ')}`);
+      return parts.join(' | ');
+    });
+
+    const prompt = [
+      'Bạn là cố vấn học thuật toán đại học, văn phong trang trọng, ngắn gọn, khách quan, khích lệ nhẹ nhàng (KHÔNG trẻ con, KHÔNG dùng emoji).',
+      'Dựa trên danh sách module sinh viên còn yếu dưới đây, hãy viết 2-3 câu tiếng Việt đề xuất thứ tự ôn tập hợp lý và động viên ngắn gọn.',
+      'Trả về DUY NHẤT JSON: { "summary": "..." }.',
+      ...lines,
+    ].join('\n');
+
+    try {
+      const response = await runInteractionWithTimeout(
+        ai.interactions.create({
+          model: 'gemini-helium',
+          input: prompt,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+        }),
+        'LEARNING_PATH_SUMMARY',
+        10000,
+      );
+      const parsed = parseJsonSafely(response.output_text);
+      const summary = sanitizeText(parsed?.summary, 600);
+      res.json({ summary });
+    } catch {
+      res.json({ summary: '' });
+    }
+  });
+
   app.post('/api/custom-labs', express.json({ limit: '512kb' }), (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`custom-lab-share:${clientIp}`, 30)) {

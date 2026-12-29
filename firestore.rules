@@ -153,6 +153,55 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isOwner(userId);
     }
 
+    function isValidModuleId(moduleId) {
+      return moduleId in [
+        'la-systems',
+        'la-transform',
+        'la-vectors',
+        'la-orthogonal',
+        'la-least-squares',
+        'la-eigen',
+        'la-svd',
+        'la-basis',
+        'c1-derivative',
+        'c1-riemann',
+        'c1-revolution',
+        'c1-taylor',
+        'c2-surface',
+        'c2-gradient',
+        'c2-double-integral',
+        'c2-extrema'
+      ];
+    }
+
+    function isValidStudyStat(data) {
+      return data.keys().hasOnly([
+          'quizAttempts',
+          'quizWrong',
+          'challengeAttempts',
+          'challengeSolved',
+          'lastAttemptAt',
+          'misconceptionTags'
+        ])
+        && data.quizAttempts is int && data.quizAttempts >= 0
+        && data.quizWrong is int && data.quizWrong >= 0
+        && data.challengeAttempts is int && data.challengeAttempts >= 0
+        && data.challengeSolved is int && data.challengeSolved >= 0
+        && data.lastAttemptAt is int && data.lastAttemptAt >= 0
+        && (!('misconceptionTags' in data)
+          || (data.misconceptionTags is list && data.misconceptionTags.size() <= 10));
+    }
+
+    match /users/{userId}/studyStats/{moduleId} {
+      allow read: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create, update: if isSignedIn()
+        && isOwner(userId)
+        && isValidModuleId(moduleId)
+        && isValidStudyStat(incoming());
+      allow delete: if isSignedIn() && isOwner(userId);
+    }
+
     function isValidGalleryCreation(data) {
       return data.keys().hasAll([
           'authorUid',
