@@ -1,4 +1,8 @@
-export type SubjectId = 'linear-algebra' | 'calculus-1' | 'calculus-2';
+export type SubjectId =
+  | 'linear-algebra'
+  | 'calculus-1'
+  | 'calculus-2'
+  | 'probability-stats';
 
 export type ModuleId =
   | 'la-systems'
@@ -16,7 +20,16 @@ export type ModuleId =
   | 'c2-surface'
   | 'c2-gradient'
   | 'c2-double-integral'
-  | 'c2-extrema';
+  | 'c2-extrema'
+  | 'prob-events'
+  | 'prob-bayes'
+  | 'prob-rv1d'
+  | 'prob-rv2d'
+  | 'prob-distributions'
+  | 'prob-sampling'
+  | 'prob-estimation'
+  | 'prob-hypothesis'
+  | 'prob-regression';
 
 export type ParamValues = Record<string, number>;
 

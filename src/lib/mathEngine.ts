@@ -5,6 +5,23 @@ import {
   buildCustomSurface,
   buildCustomTaylorFunc,
 } from './formulaParser';
+import {
+  binomialCdf,
+  binomialPmf,
+  computeBayesBinary,
+  computeRv2dStats,
+  fitOlsRegression,
+  hypergeomPmf,
+  normalCdf,
+  normalInvCdf,
+  RV1D_DISCRETE_PRESETS,
+  rv1dDiscreteStats,
+  RV2D_TABLES,
+  studentTInvUpper,
+  studentTPdf,
+  normalPdf,
+  XSTK_RAIN_DATA,
+} from './probMath';
 
 export type Vec3 = [number, number, number];
 export type Mat3 = [
@@ -1239,6 +1256,300 @@ export function getLiveMetrics(
           { label: 'Phân loại', value: kind, tone },
         ],
         liveLatex: `H = \\begin{bmatrix} ${formatNum(fxx, 2)} & ${formatNum(fxy, 2)} \\\\ ${formatNum(fxy, 2)} & ${formatNum(fyy, 2)} \\end{bmatrix},\\quad D = ${formatNum(D, 2)}`,
+      };
+    }
+
+    case 'prob-events': {
+      const mode = Math.round(params.mode ?? 0);
+      if (mode === 1) {
+        const pA = params.pA ?? 0.67;
+        const pB = params.pB ?? 0.8;
+        const pAB = Math.min(pA, pB, params.pAB ?? 0.57);
+        const pUnion = Math.min(1, Math.max(0, pA + pB - pAB));
+        const pOnlyOne = Math.max(0, pA + pB - 2 * pAB);
+        return {
+          metrics: [
+            { label: 'P(A ∪ B)', value: formatNum(pUnion, 4), tone: 'accent' },
+            { label: 'Đúng 1 biến cố', value: formatNum(pOnlyOne, 4), tone: 'positive' },
+            { label: 'P(Ā ∩ B̄)', value: formatNum(Math.max(0, 1 - pUnion), 4) },
+          ],
+          liveLatex: `P(A\\cup B)=${formatNum(pA, 2)}+${formatNum(pB, 2)}-${formatNum(pAB, 2)}=${formatNum(pUnion, 4)}`,
+        };
+      }
+      const k = Math.round(params.sumLimit ?? 8);
+      let fav = 0;
+      for (let x = 1; x <= 6; x++) {
+        for (let y = 1; y <= 6; y++) {
+          if (x + y < k) fav++;
+        }
+      }
+      const pTheory = fav / 36;
+      const trials = Math.max(10, Math.round(params.trials ?? 120));
+      let hit = 0;
+      let s = (Math.round(params.seed ?? 1) * 1664525 + 1013904223) >>> 0;
+      for (let i = 0; i < trials; i++) {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        const d1 = (s % 6) + 1;
+        s = (s * 1664525 + 1013904223) >>> 0;
+        const d2 = (s % 6) + 1;
+        if (d1 + d2 < k) hit++;
+      }
+      return {
+        metrics: [
+          { label: '|A| / |Ω|', value: `${fav} / 36`, tone: 'accent' },
+          { label: 'Lý thuyết P(A)', value: formatNum(pTheory, 4), tone: 'positive' },
+          { label: `Tần suất (${trials})`, value: formatNum(hit / trials, 4) },
+        ],
+        liveLatex: `P(X+Y<${k})=\\frac{${fav}}{36}\\approx ${formatNum(pTheory, 4)}`,
+      };
+    }
+
+    case 'prob-bayes': {
+      const mode = Math.round(params.mode ?? 0);
+      if (mode === 1) {
+        const b1 = params.b1 ?? 0.3;
+        const b2 = Math.min(0.95 - b1, params.b2 ?? 0.45);
+        const b3 = Math.max(0, 1 - b1 - b2);
+        const d1 = params.d1 ?? 0.02;
+        const d2 = params.d2 ?? 0.03;
+        const d3 = params.d3 ?? 0.02;
+        const pA = b1 * d1 + b2 * d2 + b3 * d3;
+        const post2 = pA > 0 ? (b2 * d2) / pA : 0;
+        const post3 = pA > 0 ? (b3 * d3) / pA : 0;
+        return {
+          metrics: [
+            { label: 'P(Phế phẩm A)', value: formatNum(pA, 4), tone: 'warning' },
+            { label: 'P(B₂ | A)', value: `${formatNum(post2 * 100, 1)}%`, tone: 'accent' },
+            { label: 'P(B₃ | A)', value: `${formatNum(post3 * 100, 1)}%`, tone: 'positive' },
+          ],
+          liveLatex: `P(B_3\\mid A)=\\frac{${formatNum(b3, 2)}\\cdot${formatNum(d3, 2)}}{${formatNum(pA, 4)}}=${formatNum(post3, 4)}`,
+        };
+      }
+      const res = computeBayesBinary(
+        params.prevalence ?? 0.01,
+        params.sensitivity ?? 0.99,
+        params.specificity ?? 0.95,
+      );
+      return {
+        metrics: [
+          { label: 'Hậu nghiệm P(B|+)', value: `${formatNum(res.ppv * 100, 1)}%`, tone: 'accent' },
+          { label: 'TP / FP (1.000)', value: `${Math.round(res.tp * 1000)} / ${Math.round(res.fp * 1000)}`, tone: 'warning' },
+          { label: 'P(Dương tính)', value: `${formatNum(res.pPos * 100, 2)}%` },
+        ],
+        liveLatex: `P(B\\mid +)=\\frac{${formatNum(res.tp, 4)}}{${formatNum(res.pPos, 4)}}=${formatNum(res.ppv, 4)}`,
+      };
+    }
+
+    case 'prob-rv1d': {
+      const mode = Math.round(params.mode ?? 0);
+      const a = params.aScale ?? 1;
+      const b = params.bShift ?? 0;
+      if (mode === 1) {
+        const lo = Math.max(100, Math.min(params.cutA ?? 120, params.cutB ?? 250));
+        const hi = Math.max(lo + 1, Math.max(params.cutA ?? 120, params.cutB ?? 250));
+        const prob = 10000 * (1 / (lo * lo) - 1 / (hi * hi));
+        return {
+          metrics: [
+            { label: 'E(X) tuổi thọ', value: '200.0 giờ', tone: 'accent' },
+            { label: `P(${lo}≤X≤${hi})`, value: `${formatNum(prob * 100, 2)}%`, tone: 'positive' },
+            { label: 'E(aX+b)', value: formatNum(a * 200 + b, 1) },
+          ],
+          liveLatex: `P(${lo}\\le X\\le ${hi})=\\int_{${lo}}^{${hi}}\\frac{20000}{x^3}\\,dx=${formatNum(prob, 4)}`,
+        };
+      }
+      const preset = RV1D_DISCRETE_PRESETS[Math.round(params.presetIdx ?? 0)] ?? RV1D_DISCRETE_PRESETS[0];
+      const st = rv1dDiscreteStats(preset.xs, preset.ps);
+      return {
+        metrics: [
+          { label: 'Kỳ vọng E(X)', value: formatNum(st.mean, 4), tone: 'accent' },
+          { label: 'Phương sai D(X)', value: formatNum(st.variance, 4), tone: 'positive' },
+          { label: 'D(aX+b) = a²D(X)', value: formatNum(a * a * st.variance, 4), tone: 'warning' },
+        ],
+        liveLatex: `E(X)=${formatNum(st.mean, 4)},\\quad D(${formatNum(a, 1)}X+${formatNum(b, 1)})=${formatNum(a * a * st.variance, 4)}`,
+      };
+    }
+
+    case 'prob-rv2d': {
+      const mode = Math.round(params.mode ?? 0);
+      if (mode === 1) {
+        const rho = Math.max(-0.95, Math.min(0.95, params.rho ?? 0.65));
+        const y0 = params.sliceY ?? 0.8;
+        const condMean = rho * y0;
+        const condSd = Math.sqrt(Math.max(0.01, 1 - rho * rho));
+        return {
+          metrics: [
+            { label: 'Tương quan ρ', value: formatNum(rho, 2), tone: 'accent' },
+            { label: `E(X | Y=${formatNum(y0, 1)})`, value: formatNum(condMean, 3), tone: 'positive' },
+            { label: 'σ(X | Y=y₀)', value: formatNum(condSd, 3) },
+          ],
+          liveLatex: `X\\mid(Y=${formatNum(y0, 1)}) \\sim N(${formatNum(condMean, 2)},\\; ${formatNum(condSd * condSd, 2)})`,
+        };
+      }
+      const tbl = RV2D_TABLES[Math.round(params.tableIdx ?? 1)] ?? RV2D_TABLES[1];
+      const st = computeRv2dStats(tbl);
+      return {
+        metrics: [
+          { label: 'Cov(X, Y)', value: formatNum(st.cov, 4), tone: 'accent' },
+          { label: 'Hệ số ρ', value: formatNum(st.rho, 4), tone: st.rho < 0 ? 'warning' : 'positive' },
+          { label: 'E(X) / E(Y)', value: `${formatNum(st.ex, 2)} / ${formatNum(st.ey, 2)}` },
+        ],
+        liveLatex: `\\sigma_{XY}=${formatNum(st.cov, 4)},\\qquad \\rho_{XY}=${formatNum(st.rho, 4)}`,
+      };
+    }
+
+    case 'prob-distributions': {
+      const mode = Math.round(params.mode ?? 0);
+      if (mode === 1) {
+        const mu = params.mu ?? 800;
+        const sigma = Math.max(0.5, params.sigma ?? 40);
+        const aCut = Math.min(params.aCut ?? 778, params.bCut ?? 834);
+        const bCut = Math.max(params.aCut ?? 778, params.bCut ?? 834);
+        const pArea = normalCdf(bCut, mu, sigma) - normalCdf(aCut, mu, sigma);
+        return {
+          metrics: [
+            { label: `P(${formatNum(aCut, 0)}≤X≤${formatNum(bCut, 0)})`, value: `${formatNum(pArea * 100, 2)}%`, tone: 'accent' },
+            { label: 'z₁ / z₂', value: `${formatNum((aCut - mu) / sigma, 2)} / ${formatNum((bCut - mu) / sigma, 2)}` },
+            { label: 'μ / σ', value: `${formatNum(mu, 0)} / ${formatNum(sigma, 1)}`, tone: 'positive' },
+          ],
+          liveLatex: `P(${formatNum(aCut, 0)}\\le X\\le ${formatNum(bCut, 0)})=${formatNum(pArea, 4)}`,
+        };
+      }
+      const n = Math.max(1, Math.round(params.n ?? 15));
+      const p = Math.max(0.05, Math.min(0.95, params.p ?? 0.4));
+      const Npop = Math.max(n + 2, Math.round(params.Npop ?? 20));
+      const Kpop = Math.min(Npop, Math.max(1, Math.round(params.Kpop ?? Math.round(Npop * p))));
+      const muBin = n * p;
+      const varBin = n * p * (1 - p);
+      const pAtMost = binomialCdf(Math.round(n * 0.5), n, p);
+      const pPeakHyp = hypergeomPmf(Math.round((n * Kpop) / Npop), Npop, Kpop, n);
+      return {
+        metrics: [
+          { label: 'E(X) = np', value: formatNum(muBin, 2), tone: 'accent' },
+          { label: 'D(X) = npq', value: formatNum(varBin, 2), tone: 'positive' },
+          { label: `P(X≤${Math.round(n * 0.5)})`, value: formatNum(pAtMost, 4) },
+        ],
+        liveLatex: `B(${n}, ${formatNum(p, 2)}):\\; \\mu=${formatNum(muBin, 2)},\\; \\sigma^2=${formatNum(varBin, 2)},\\; h_{\\max}=${formatNum(pPeakHyp, 3)}`,
+      };
+    }
+
+    case 'prob-sampling': {
+      const mode = Math.round(params.mode ?? 0);
+      const n = Math.max(2, Math.round(params.n ?? 30));
+      const df = Math.max(1, Math.round(params.df ?? 8));
+      const peakGap = Math.abs(studentTPdf(0, df) - normalPdf(0));
+      const tCrit = studentTInvUpper(0.025, df);
+      if (mode === 0) {
+        const popType = Math.round(params.popType ?? 1);
+        const popSigma = popType === 0 ? 1 / Math.sqrt(12) : 1;
+        const se = popSigma / Math.sqrt(n);
+        return {
+          metrics: [
+            { label: 'Sai số chuẩn SE', value: formatNum(se, 3), tone: 'accent' },
+            { label: 'Đạt chuẩn CLT', value: n >= 30 ? 'Đạt (n ≥ 30)' : 'Cỡ mẫu nhỏ', tone: n >= 30 ? 'positive' : 'warning' },
+            { label: 'Cỡ mẫu n', value: `${n}` },
+          ],
+          liveLatex: `SE(\\bar{X}) = \\frac{\\sigma}{\\sqrt{${n}}} = ${formatNum(se, 3)}`,
+        };
+      }
+      return {
+        metrics: [
+          { label: 'Bậc tự do ν', value: `${df}`, tone: 'accent' },
+          { label: '|t_ν(0) − Z(0)|', value: formatNum(peakGap, 4), tone: peakGap < 0.01 ? 'positive' : 'warning' },
+          { label: 't_{0.025; ν}', value: formatNum(tCrit, 3) },
+        ],
+        liveLatex: `t_{0.025;\\,${df}}=${formatNum(tCrit, 3)}\\quad (z_{0.025}=1.960)`,
+      };
+    }
+
+    case 'prob-estimation': {
+      const mode = Math.round(params.mode ?? 0);
+      const conf = params.confLevel ?? 95;
+      const alpha = 1 - conf / 100;
+      const n = Math.max(4, Math.round(params.n ?? 35));
+      const z = normalInvCdf(1 - alpha / 2);
+      const tCrit = studentTInvUpper(alpha / 2, Math.max(1, n - 1));
+      let center = 2.5;
+      let margin = z * (0.3 / Math.sqrt(n));
+      let unit = 'μ';
+      if (mode === 1) {
+        center = 10.0;
+        margin = tCrit * (0.2828 / Math.sqrt(n));
+        unit = 'μ';
+      } else if (mode === 2) {
+        center = 0.68;
+        margin = z * Math.sqrt((0.68 * 0.32) / n);
+        unit = 'p';
+      } else if (mode === 3) {
+        center = -3.0;
+        margin = z * Math.sqrt(36 / n + 64 / Math.max(10, Math.round(n * 1.5)));
+        unit = 'μ₁−μ₂';
+      }
+      return {
+        metrics: [
+          { label: `Khoảng ${conf}%`, value: `(${formatNum(center - margin, 3)}; ${formatNum(center + margin, 3)})`, tone: 'accent' },
+          { label: 'Sai số biên ε', value: formatNum(margin, 4), tone: 'positive' },
+          { label: 'Hệ số tới hạn', value: formatNum(mode === 1 ? tCrit : z, 3) },
+        ],
+        liveLatex: `${unit} \\in (${formatNum(center - margin, 3)};\\; ${formatNum(center + margin, 3)}),\\quad \\varepsilon=${formatNum(margin, 4)}`,
+      };
+    }
+
+    case 'prob-hypothesis': {
+      const sided = Math.round(params.sided ?? 1);
+      const alpha = Math.max(0.005, Math.min(0.2, params.alpha ?? 0.04));
+      const n = Math.max(10, Math.round(params.n ?? 100));
+      const testType = Math.round(params.testType ?? 1);
+      const zCrit = sided === 0 ? normalInvCdf(1 - alpha / 2) : normalInvCdf(1 - alpha);
+      const effect = Math.max(0.05, params.effect ?? 0.2);
+      const ncp = effect * Math.sqrt(n);
+      const beta =
+        sided === 0
+          ? normalCdf(zCrit - ncp) - normalCdf(-zCrit - ncp)
+          : normalCdf(zCrit - ncp);
+      const power = Math.max(0, Math.min(1, 1 - beta));
+      const zObs =
+        testType === 1
+          ? (0.7 - 0.6) / Math.sqrt((0.6 * 0.4) / n)
+          : testType === 0
+            ? (7.8 - 8.0) / (0.5 / Math.sqrt(n))
+            : (42 - 46) / (11.9 / Math.sqrt(n));
+      const pVal =
+        sided === 0
+          ? 2 * (1 - normalCdf(Math.abs(zObs)))
+          : sided > 0
+            ? 1 - normalCdf(zObs)
+            : normalCdf(zObs);
+      return {
+        metrics: [
+          { label: 'Thống kê z_obs', value: formatNum(zObs, 3), tone: 'accent' },
+          { label: 'p-value', value: formatNum(pVal, 4), tone: pVal < alpha ? 'positive' : 'warning' },
+          { label: 'Lực kiểm định 1−β', value: `${formatNum(power * 100, 1)}%`, tone: 'positive' },
+        ],
+        liveLatex: `z_{\\text{obs}}=${formatNum(zObs, 3)},\\quad p=${formatNum(pVal, 4)},\\quad 1-\\beta=${formatNum(power * 100, 1)}\\%`,
+      };
+    }
+
+    case 'prob-regression': {
+      const showOutlier = (params.showOutlier ?? 0) > 0.5;
+      const pts = showOutlier
+        ? [...XSTK_RAIN_DATA, { x: 7.8, y: 148 }]
+        : XSTK_RAIN_DATA;
+      const fit = fitOlsRegression(pts);
+      const x0 = params.x0 ?? 4.8;
+      const conf = params.confLevel ?? 98;
+      const alpha = 1 - conf / 100;
+      const tCrit = studentTInvUpper(alpha / 2, Math.max(1, fit.n - 2));
+      const yHat0 = fit.a + fit.b * x0;
+      const leverage = 1 / fit.n + ((x0 - fit.xBar) ** 2) / fit.sxx;
+      const ciHalf = tCrit * fit.s * Math.sqrt(leverage);
+      const piHalf = tCrit * fit.s * Math.sqrt(1 + leverage);
+      return {
+        metrics: [
+          { label: 'R² giải thích', value: `${formatNum(fit.r2 * 100, 1)}%`, tone: showOutlier ? 'warning' : 'positive' },
+          { label: `ŷ(${formatNum(x0, 1)})`, value: formatNum(yHat0, 2), tone: 'accent' },
+          { label: `PI vs CI (${conf}%)`, value: `±${formatNum(piHalf, 2)} / ±${formatNum(ciHalf, 2)}` },
+        ],
+        liveLatex: `\\hat{y}=${formatNum(fit.a, 2)}${fit.b >= 0 ? '+' : ''}${formatNum(fit.b, 2)}x,\\quad R^2=${formatNum(fit.r2, 3)}`,
       };
     }
   }

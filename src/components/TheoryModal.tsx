@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, CheckCircle2, ChevronRight, Lightbulb, RotateCcw, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronRight, FileText, Lightbulb, RotateCcw, X } from 'lucide-react';
+import { getSlidesForModule } from '../data/xstkSlides';
 import type { ModuleDef, WorkedExample } from '../types/math';
 import { MathFormula } from './MathFormula';
 
@@ -148,14 +149,29 @@ export function TheoryModal({ module: mod, open, onClose }: TheoryModalProps) {
                   Lý thuyết trọng tâm &amp; bài tập ví dụ giải từng bước
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Đóng lý thuyết và ví dụ"
-                className="shrink-0 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                {getSlidesForModule(mod.id).map((sl) => (
+                  <a
+                    key={sl.id}
+                    href={sl.pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Mở ${sl.label}: ${sl.title} (PDF)`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#7C3AED] transition-colors hover:bg-violet-100 whitespace-nowrap"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Slide gốc ({sl.label})</span>
+                  </a>
+                ))}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Đóng lý thuyết và ví dụ"
+                  className="shrink-0 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             {/* Body: 2 columns on desktop, stacked on mobile */}

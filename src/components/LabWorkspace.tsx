@@ -2,9 +2,11 @@ import { CSSProperties, Suspense, lazy, useCallback, useEffect, useMemo, useRef,
 import {
   AlertCircle,
   BookOpen,
+  Calculator,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Ghost,
   HelpCircle,
   Lightbulb,
@@ -24,6 +26,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { CHALLENGES_BY_MODULE, type ManipulativeChallenge } from '../data/challenges';
 import { MODULE_MAP, SUBJECTS, SUBJECT_MAP, getModulesBySubject } from '../data/curriculum';
 import { MODULE_REMEDIATIONS } from '../data/remediations';
+import { getSlideButtonLabel, getSlidesForModule } from '../data/xstkSlides';
 import { parseMathFormula } from '../lib/formulaParser';
 import { getLiveMetrics } from '../lib/mathEngine';
 import type {
@@ -48,7 +51,9 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { MathFormula } from './MathFormula';
 import { MathViewport3D, type MathViewport3DHandle } from './MathViewport3D';
 import { ShareQrModal } from './ShareQrModal';
+import { StatTablePopover } from './StatTablePopover';
 import { TheoryModal } from './TheoryModal';
+import { XstkPdfDrawer } from './XstkPdfDrawer';
 
 const InstructorPackModal = lazy(() =>
   import('./InstructorPackModal').then((m) => ({ default: m.InstructorPackModal })),
@@ -72,6 +77,8 @@ interface LabWorkspaceProps {
   initialCameraPose?: { id: number; pose: CameraPose } | null;
   presenterMode?: boolean;
   openPackSignal?: number;
+  initialAiPdf?: { url: string; name: string; topicFocus?: string } | null;
+  onConsumeInitialAiPdf?: () => void;
   onTogglePresenterMode?: () => void;
   onApplySceneActions?: (actions: SceneActionPayload[]) => void;
   onSelectModule: (id: ModuleId) => void;
@@ -108,6 +115,8 @@ export function LabWorkspace({
   initialCameraPose,
   presenterMode = false,
   openPackSignal = 0,
+  initialAiPdf = null,
+  onConsumeInitialAiPdf,
   onTogglePresenterMode,
   onApplySceneActions,
   onSelectModule,
@@ -159,6 +168,13 @@ export function LabWorkspace({
   const { settings } = useAppPreferences();
   const [deckTab, setDeckTab] = useState<DeckTab>('controls');
   const [theoryModalOpen, setTheoryModalOpen] = useState(false);
+  const [statTableOpen, setStatTableOpen] = useState(false);
+  const [xstkPdfOpen, setXstkPdfOpen] = useState(false);
+  const [localAiPdf, setLocalAiPdf] = useState<{
+    url: string;
+    name: string;
+    topicFocus?: string;
+  } | null>(null);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>(
     moduleChallenges.length > 0 ? 'challenge' : 'mcq',
   );
@@ -213,6 +229,20 @@ export function LabWorkspace({
     lastPackSignalRef.current = openPackSignal;
     setPackOpen(true);
   }, [openPackSignal]);
+
+  useEffect(() => {
+    if (initialAiPdf) {
+      setPackOpen(true);
+    }
+  }, [initialAiPdf]);
+
+  const mappedSlides = useMemo(() => getSlidesForModule(mod.id), [mod.id]);
+  const slideButtonLabel = useMemo(() => getSlideButtonLabel(mod.id), [mod.id]);
+  const showStatTable =
+    mod.id === 'prob-distributions' ||
+    mod.id === 'prob-sampling' ||
+    mod.id === 'prob-estimation' ||
+    mod.id === 'prob-hypothesis';
 
   const applyCommandOntoState = useCallback(
     (baseParams: ParamValues, cmd: SceneActionCommand, targetModId: ModuleId) => {
@@ -402,10 +432,29 @@ export function LabWorkspace({
     if (!isPlaying || !mod.hasAnimation) return;
     let raf = 0;
     let last = performance.now();
+    let acc = 0;
 
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000) * settings.animationSpeed;
       last = now;
+      acc += dt;
+
+      let stepElapsed = 0;
+      if (
+        mod.id === 'prob-events' ||
+        mod.id === 'prob-sampling' ||
+        mod.id === 'prob-estimation'
+      ) {
+        const threshold =
+          mod.id === 'prob-estimation' ? 0.55 : mod.id === 'prob-sampling' ? 0.16 : 0.08;
+        if (acc < threshold) {
+          raf = requestAnimationFrame(step);
+          return;
+        }
+        stepElapsed = acc;
+        acc = 0;
+      }
+
       setParams((prev) => {
         if (mod.id === 'la-transform' || mod.id === 'la-eigen' || mod.id === 'la-orthogonal') {
           const next = (prev.t ?? 0) + dt * 0.45;
@@ -426,6 +475,27 @@ export function LabWorkspace({
         if (mod.id === 'c2-surface') {
           const next = (prev.levelK ?? -1.0) + dt * 0.7;
           return { ...prev, levelK: next > 1.5 ? -1.0 : next };
+        }
+        if (mod.id === 'prob-events') {
+          const inc = Math.max(1, Math.round(stepElapsed * 40));
+          const next = (prev.trials ?? 120) + inc;
+          return { ...prev, trials: next > 600 ? 20 : next };
+        }
+        if (mod.id === 'prob-distributions') {
+          const next = (prev.animPhase ?? 0) + dt * 0.45;
+          return { ...prev, animPhase: next > 1 ? 0 : next };
+        }
+        if (mod.id === 'prob-sampling') {
+          if ((prev.mode ?? 0) === 0) {
+            const next = (prev.n ?? 12) + 1;
+            return { ...prev, n: next > 60 ? 2 : next };
+          }
+          const next = (prev.df ?? 5) + 1;
+          return { ...prev, df: next > 35 ? 1 : next };
+        }
+        if (mod.id === 'prob-estimation') {
+          const next = (prev.seed ?? 1) + 1;
+          return { ...prev, seed: next > 20 ? 1 : next };
         }
         return prev;
       });
@@ -1266,6 +1336,32 @@ export function LabWorkspace({
               <span>Lý thuyết &amp; Ví dụ</span>
             </button>
           </div>
+          {(slideButtonLabel || showStatTable) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {slideButtonLabel && (
+                <button
+                  type="button"
+                  onClick={() => setXstkPdfOpen(true)}
+                  title="Mở slide bài giảng PDF gốc ĐH Thủy lợi tương ứng bài này"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-violet-200 bg-violet-50/70 px-2 py-1 text-[11px] font-medium text-[#7C3AED] transition-colors hover:border-violet-300 hover:bg-violet-50 whitespace-nowrap"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span>{slideButtonLabel}</span>
+                </button>
+              )}
+              {showStatTable && (
+                <button
+                  type="button"
+                  onClick={() => setStatTableOpen(true)}
+                  title="Tra nhanh giá trị tới hạn phân phối chuẩn Z, Student-t và Chi-bình phương"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-violet-300 hover:text-[#7C3AED] whitespace-nowrap"
+                >
+                  <Calculator className="h-3.5 w-3.5 shrink-0 text-[#7C3AED]" />
+                  <span>Tra bảng Z/t/χ²</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 2 Clean Functional Tabs with sliding spring pill */}
@@ -1987,6 +2083,11 @@ export function LabWorkspace({
             open={packOpen}
             currentModuleId={mod.id}
             pack={lecturePack}
+            initialPdf={localAiPdf ?? initialAiPdf ?? null}
+            onConsumeInitialPdf={() => {
+              setLocalAiPdf(null);
+              onConsumeInitialAiPdf?.();
+            }}
             onPackGenerated={setLecturePack}
             onApplyPreset={handleApplyInstructorPreset}
             onLaunchLivePoll={handleLaunchPollFromPack}
@@ -1995,6 +2096,19 @@ export function LabWorkspace({
           />
         </Suspense>
       )}
+
+      <StatTablePopover open={statTableOpen} onClose={() => setStatTableOpen(false)} />
+
+      <XstkPdfDrawer
+        open={xstkPdfOpen}
+        initialSlideId={mappedSlides[0]?.id ?? null}
+        onClose={() => setXstkPdfOpen(false)}
+        onSendToAiLab={(payload) => {
+          setXstkPdfOpen(false);
+          setLocalAiPdf(payload);
+          setPackOpen(true);
+        }}
+      />
 
       {pollOpen && (
         <Suspense

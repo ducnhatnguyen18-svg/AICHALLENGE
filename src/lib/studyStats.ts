@@ -123,6 +123,15 @@ const VALID_MODULE_IDS = new Set<ModuleId>([
   'c2-gradient',
   'c2-double-integral',
   'c2-extrema',
+  'prob-events',
+  'prob-bayes',
+  'prob-rv1d',
+  'prob-rv2d',
+  'prob-distributions',
+  'prob-sampling',
+  'prob-estimation',
+  'prob-hypothesis',
+  'prob-regression',
 ]);
 
 const MAX_MISCONCEPTION_TAGS = 10;

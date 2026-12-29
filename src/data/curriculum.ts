@@ -1,4 +1,5 @@
 import { ModuleDef, ModuleId, SubjectDef, SubjectId } from '../types/math';
+import { XSTK_MODULES, XSTK_SUBJECT } from './xstkCurriculum';
 
 export const SUBJECTS: SubjectDef[] = [
   {
@@ -49,6 +50,7 @@ export const SUBJECTS: SubjectDef[] = [
     imageAlt: 'Mô hình 3D mặt sóng Gaussian với đường mức địa hình và mặt phẳng tiếp xúc',
     topicsSummary: '4 chuyên đề · Mặt cong, Gradient & Bội hai',
   },
+  XSTK_SUBJECT,
 ];
 
 export const MODULES: ModuleDef[] = [
@@ -2612,12 +2614,14 @@ export const MODULES: ModuleDef[] = [
       },
     ],
   },
+  ...XSTK_MODULES,
 ];
 
 export const SUBJECT_MAP: Record<SubjectId, SubjectDef> = {
   'linear-algebra': SUBJECTS[0],
   'calculus-1': SUBJECTS[1],
   'calculus-2': SUBJECTS[2],
+  'probability-stats': SUBJECTS[3],
 };
 
 export const MODULE_MAP: Record<ModuleId, ModuleDef> = MODULES.reduce(

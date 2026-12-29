@@ -37,6 +37,7 @@ import {
   buildCustomTaylorFunc,
 } from '../lib/formulaParser';
 import { ModuleId, ParamValues } from '../types/math';
+import { buildProbScene } from './buildProbScene';
 import {
   heightColor,
   m2w,
@@ -1405,6 +1406,12 @@ export function buildModuleScene(
       );
       probe.position.copy(m2w(px, py, pz + 0.14));
       root.add(probe);
+      break;
+    }
+
+    default: {
+      const probScene = buildProbScene(moduleId, params, showGrid);
+      if (probScene) return probScene;
       break;
     }
   }

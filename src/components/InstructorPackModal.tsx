@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -34,6 +34,8 @@ interface InstructorPackModalProps {
   onApplyPreset: (preset: InstructorPreset) => void;
   onLaunchLivePoll: (quizItem: InstructorQuizItem, remediationPreset?: InstructorPreset) => void;
   onPinStoryboard?: (steps: StoryboardStep[]) => void;
+  initialPdf?: { url: string; name: string; topicFocus?: string } | null;
+  onConsumeInitialPdf?: () => void;
   onClose: () => void;
 }
 
@@ -78,6 +80,8 @@ export function InstructorPackModal({
   onApplyPreset,
   onLaunchLivePoll,
   onPinStoryboard,
+  initialPdf,
+  onConsumeInitialPdf,
   onClose,
 }: InstructorPackModalProps) {
   const [text, setText] = useState('');
@@ -147,6 +151,37 @@ export function InstructorPackModal({
       setIsLoadingSample(false);
     }
   };
+
+  useEffect(() => {
+    if (!open || !initialPdf) return;
+    let cancelled = false;
+    setError(null);
+    setIsLoadingSample(true);
+    fetch(initialPdf.url)
+      .then((res) => {
+        if (!res.ok) throw new Error('not found');
+        return res.arrayBuffer();
+      })
+      .then((buf) => {
+        if (cancelled) return;
+        setPdfMeta({
+          name: initialPdf.name,
+          sizeLabel: `${(buf.byteLength / (1024 * 1024)).toFixed(1)} MB`,
+          data: arrayBufferToBase64(buf),
+        });
+        if (initialPdf.topicFocus) setTopicFocus(initialPdf.topicFocus);
+        onConsumeInitialPdf?.();
+      })
+      .catch(() => {
+        if (!cancelled) setError('Không thể tải slide PDF gốc vào Soạn bài AI.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingSample(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, initialPdf, onConsumeInitialPdf]);
 
   const handleGenerate = async () => {
     if (isGenerating) return;

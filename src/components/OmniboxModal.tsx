@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type ChangeEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import {
   getTopicLabel,
 } from '../lib/customLabLibrary';
 import { getSavedQrBaseOrigin } from '../lib/sceneShare';
+import { parseXstkPrompt } from '../lib/xstkPromptParser';
 import type {
   CriticResult,
   CustomLabSpec,
@@ -37,6 +38,7 @@ import type {
   SolverResult,
   SolverScene3DParams,
 } from '../types/customLab';
+import type { ModuleId, ParamValues } from '../types/math';
 import { MathFormula } from './MathFormula';
 
 interface OmniboxModalProps {
@@ -47,6 +49,7 @@ interface OmniboxModalProps {
   onClose: () => void;
   onOpenCustomLab: (lab: CustomLabSpec, autoSave?: boolean) => void;
   onOpenSolvedScene?: (scene: SolverScene3DParams) => void;
+  onJumpToModule?: (moduleId: ModuleId, params: Partial<ParamValues>) => void;
   onDeleteLab: (id: string) => void;
 }
 
@@ -80,10 +83,15 @@ export function OmniboxModal({
   onClose,
   onOpenCustomLab,
   onOpenSolvedScene,
+  onJumpToModule,
   onDeleteLab,
 }: OmniboxModalProps) {
   const [tab, setTab] = useState<'create' | 'library'>(initialTab);
   const [prompt, setPrompt] = useState(initialPrompt);
+  const xstkMatch = useMemo(
+    () => (prompt.trim() ? parseXstkPrompt(prompt) : null),
+    [prompt],
+  );
   const [attachedImage, setAttachedImage] = useState<{
     data: string;
     mimeType: string;
@@ -789,6 +797,47 @@ export function OmniboxModal({
                       </label>
                     </div>
                   </div>
+
+                  {xstkMatch && !loading && !extracting && (
+                    <div className="space-y-2.5 rounded-xl border border-violet-200 bg-violet-50/55 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="shrink-0 rounded bg-[#7C3AED] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                            {xstkMatch.moduleCode}
+                          </span>
+                          <span className="truncate text-xs font-semibold text-slate-900">
+                            {xstkMatch.title}
+                          </span>
+                        </div>
+                        {onJumpToModule && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpToModule(xstkMatch.moduleId, xstkMatch.params);
+                              onClose();
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-violet-700"
+                          >
+                            <span>Mở mô phỏng 3D</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <ol className="space-y-1 text-xs leading-relaxed text-slate-700">
+                        {xstkMatch.steps.map((step, idx) => (
+                          <li key={idx} className="flex gap-1.5">
+                            <span className="shrink-0 font-mono text-[11px] font-semibold text-[#7C3AED]">
+                              {idx + 1}.
+                            </span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="rounded-lg border border-violet-200/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900">
+                        {xstkMatch.finalAnswer}
+                      </div>
+                    </div>
+                  )}
 
                   {extracting && (
                     <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3.5" role="status" aria-label="Đang trích xuất đề bài">

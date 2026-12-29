@@ -10,6 +10,7 @@ import { StudentPollPage } from './components/StudentPollPage';
 import { SubjectPage } from './components/SubjectPage';
 import { useAppPreferences } from './contexts/AppContext';
 import { MODULE_MAP } from './data/curriculum';
+import { XSTK_SLIDES } from './data/xstkSlides';
 
 const AuthModal = lazy(() =>
   import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
@@ -119,7 +120,9 @@ function getViewLabel(v: ViewState): string {
         ? 'Đại số tuyến tính'
         : v.subjectId === 'calculus-1'
           ? 'Giải tích 1'
-          : 'Giải tích 2';
+          : v.subjectId === 'calculus-2'
+            ? 'Giải tích 2'
+            : 'Xác suất & Thống kê';
     case 'lab':
       return MODULE_MAP[v.moduleId]?.title ?? 'Phòng thí nghiệm';
     case 'custom-lab':
@@ -173,6 +176,11 @@ export default function App() {
   );
   const [presenterMode, setPresenterMode] = useState(false);
   const [openPackSignal, setOpenPackSignal] = useState(0);
+  const [pendingAiPdf, setPendingAiPdf] = useState<{
+    url: string;
+    name: string;
+    topicFocus?: string;
+  } | null>(null);
   const [chatContext, setChatContext] = useState<LabChatContext | null>(null);
   const [chatOpenSignal, setChatOpenSignal] = useState<{
     id: number;
@@ -702,6 +710,13 @@ export default function App() {
       onClick: () => handleOpenSubject('calculus-2'),
     },
     {
+      id: 'probability-stats',
+      label: 'Xác suất & TK',
+      active: activeSubjectId === 'probability-stats',
+      color: '#7C3AED',
+      onClick: () => handleOpenSubject('probability-stats'),
+    },
+    {
       id: 'studio',
       label: 'Studio Sáng Tạo',
       active: view.kind === 'studio',
@@ -954,6 +969,11 @@ export default function App() {
                   completedIds={completedIds}
                   onBack={() => setView({ kind: 'overview' })}
                   onOpenModule={handleOpenModule}
+                  onSendPdfToAiLab={(payload) => {
+                    const slide = XSTK_SLIDES.find((s) => s.pdfUrl === payload.url);
+                    setPendingAiPdf(payload);
+                    handleOpenModule(slide?.mappedModuleId ?? 'prob-events');
+                  }}
                 />
               )}
 
@@ -975,6 +995,8 @@ export default function App() {
                       initialCameraPose={sharedCameraPose}
                       presenterMode={presenterMode}
                       openPackSignal={openPackSignal}
+                      initialAiPdf={pendingAiPdf}
+                      onConsumeInitialAiPdf={() => setPendingAiPdf(null)}
                       onTogglePresenterMode={() => setPresenterMode((p) => !p)}
                       onApplySceneActions={handleSceneActions}
                       onSelectModule={handleOpenModule}
@@ -1110,6 +1132,13 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleOpenSubject('probability-stats')}
+                  className="transition-colors hover:text-slate-900"
+                >
+                  Xác suất &amp; TK
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setView({ kind: 'studio', mode: 'gallery' });
                     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -1178,6 +1207,20 @@ export default function App() {
                   {
                     moduleId: scene.scene_type,
                     params: scene.parameters,
+                  },
+                ]);
+              }}
+              onJumpToModule={(moduleId, params) => {
+                const cleanParams: Record<string, number> = {};
+                for (const [k, v] of Object.entries(params)) {
+                  if (typeof v === 'number' && Number.isFinite(v)) {
+                    cleanParams[k] = v;
+                  }
+                }
+                handleSceneActions([
+                  {
+                    moduleId,
+                    params: cleanParams,
                   },
                 ]);
               }}

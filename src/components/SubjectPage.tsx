@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText } from 'lucide-react';
 import { motion } from 'motion/react';
 import { SUBJECT_MAP, getModulesBySubject } from '../data/curriculum';
 import { ModuleId, SubjectId } from '../types/math';
 import { InteractiveTiltCard } from './InteractiveTiltCard';
 import { MathFormula } from './MathFormula';
+import { XstkPdfDrawer } from './XstkPdfDrawer';
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -12,6 +14,7 @@ interface SubjectPageProps {
   completedIds: ModuleId[];
   onBack: () => void;
   onOpenModule: (moduleId: ModuleId) => void;
+  onSendPdfToAiLab?: (payload: { url: string; name: string; topicFocus?: string }) => void;
 }
 
 export function SubjectPage({
@@ -19,7 +22,9 @@ export function SubjectPage({
   completedIds,
   onBack,
   onOpenModule,
+  onSendPdfToAiLab,
 }: SubjectPageProps) {
+  const [pdfDrawerOpen, setPdfDrawerOpen] = useState(false);
   const subject = SUBJECT_MAP[subjectId];
   const modules = getModulesBySubject(subjectId);
   const doneCount = modules.filter((m) => completedIds.includes(m.id)).length;
@@ -85,6 +90,16 @@ export function SubjectPage({
                 <span>Xem slide bài giảng gốc (PDF)</span>
               </a>
             )}
+            {subjectId === 'probability-stats' && (
+              <button
+                type="button"
+                onClick={() => setPdfDrawerOpen(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-medium text-[#7C3AED] transition-all hover:border-violet-300 hover:bg-violet-100 active:scale-[0.98] whitespace-nowrap"
+              >
+                <FileText className="h-4 w-4" />
+                <span>Kho 14 bài giảng gốc (PDF)</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -114,6 +129,7 @@ export function SubjectPage({
         <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
           {modules.map((mod, idx) => {
             const isDone = completedIds.includes(mod.id);
+            const isCapstone = mod.id === 'prob-regression';
             return (
               <motion.div
                 key={mod.id}
@@ -121,7 +137,7 @@ export function SubjectPage({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.12 }}
                 transition={{ duration: 0.45, delay: (idx % 2) * 0.06, ease: EASE_OUT_EXPO }}
-                className="flex"
+                className={`flex ${isCapstone ? 'md:col-span-2' : ''}`}
               >
                 <InteractiveTiltCard
                   accentColor={subject.accentHex}
@@ -176,6 +192,14 @@ export function SubjectPage({
           })}
         </div>
       </section>
+
+      {subjectId === 'probability-stats' && (
+        <XstkPdfDrawer
+          open={pdfDrawerOpen}
+          onClose={() => setPdfDrawerOpen(false)}
+          onSendToAiLab={onSendPdfToAiLab}
+        />
+      )}
     </div>
   );
 }

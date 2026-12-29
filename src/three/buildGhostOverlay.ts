@@ -27,6 +27,16 @@ import {
 } from '../lib/mathEngine';
 import type { ModuleId, ParamValues } from '../types/math';
 import {
+  binomialPmf,
+  computeBayesBinary,
+  fitOlsRegression,
+  hypergeomPmf,
+  RV1D_DISCRETE_PRESETS,
+  rv1dDiscreteStats,
+  studentTInvUpper,
+  XSTK_RAIN_DATA,
+} from '../lib/probMath';
+import {
   m2w,
   m2wVec,
   makeContourSegments,
@@ -1067,6 +1077,194 @@ export function buildGhostOverlay(
           wrongValue: `Tưởng min (λ > 0)`,
           trueValue: `D = ${formatNum(D)} (${D < -0.02 ? 'yên ngựa' : lam2 < 0 ? 'cực đại' : 'cực tiểu'})`,
           deltaSummary: `Lệch z = ${formatNum(gap)} tại rìa`,
+        };
+      }
+
+      case 'prob-events': {
+        const pA = params.pA ?? 0.67;
+        const pB = params.pB ?? 0.8;
+        const pAB = Math.min(pA, pB, params.pAB ?? 0.57);
+        const ghostBlock = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.75, 0.75, 0.4 + pAB * 1.4, 28),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.42 * gOp }),
+        );
+        ghostBlock.position.set(0, 1.45, 0);
+        group.add(ghostBlock);
+        const gl = makeTextSprite('Phần bị đếm trùng (+P(AB))', '#BE123C', 0.3);
+        gl.position.set(0, 2.6, 0);
+        group.add(gl);
+        return {
+          group,
+          wrongValue: formatNum(pA + pB, 3),
+          trueValue: formatNum(Math.min(1, pA + pB - pAB), 3),
+          deltaSummary: `Dư +${formatNum(pAB, 3)}`,
+        };
+      }
+
+      case 'prob-bayes': {
+        const res = computeBayesBinary(
+          params.prevalence ?? 0.01,
+          params.sensitivity ?? 0.99,
+          params.specificity ?? 0.95,
+        );
+        const cage = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(3.2, 3.2, 3.2)),
+          new THREE.LineBasicMaterial({ color: GHOST_EDGE, transparent: true, opacity: 0.85 * gOp }),
+        );
+        cage.position.set(0, 1.65, 0);
+        group.add(cage);
+        const gl = makeTextSprite(`Tưởng P(B|+) ≈ ${((params.sensitivity ?? 0.99) * 100).toFixed(0)}%`, '#BE123C', 0.32);
+        gl.position.set(0, 3.95, 0);
+        group.add(gl);
+        return {
+          group,
+          wrongValue: `${((params.sensitivity ?? 0.99) * 100).toFixed(1)}%`,
+          trueValue: `${(res.ppv * 100).toFixed(1)}%`,
+          deltaSummary: `Lệch ${(((params.sensitivity ?? 0.99) - res.ppv) * 100).toFixed(1)}%`,
+        };
+      }
+
+      case 'prob-rv1d': {
+        const preset = RV1D_DISCRETE_PRESETS[Math.round(params.presetIdx ?? 1)] ?? RV1D_DISCRETE_PRESETS[1];
+        const st = rv1dDiscreteStats(preset.xs, preset.ps);
+        const a = params.aScale ?? 2;
+        const b = params.bShift ?? 1;
+        const wrongVar = Math.max(0.01, a * st.variance + b);
+        const trueVar = a * a * st.variance;
+        const bandW = Math.min(5.6, Math.sqrt(wrongVar) * 1.4);
+        const ghostBand = new THREE.Mesh(
+          new THREE.BoxGeometry(bandW, 0.12, 1.55),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.4 * gOp }),
+        );
+        ghostBand.position.set(0, 0.9, 0);
+        group.add(ghostBand);
+        return {
+          group,
+          wrongValue: `D = ${formatNum(wrongVar, 2)}`,
+          trueValue: `D = ${formatNum(trueVar, 2)}`,
+          deltaSummary: `Lệch ${formatNum(Math.abs(trueVar - wrongVar), 2)}`,
+        };
+      }
+
+      case 'prob-rv2d': {
+        // Parabola Y = X^2 cloud showing rho = 0 yet perfectly dependent
+        const pts: THREE.Vector3[] = [];
+        for (let i = -20; i <= 20; i++) {
+          const x = i / 10;
+          const y = x * x * 0.55;
+          pts.push(new THREE.Vector3(x * 1.2, y + 0.15, 0));
+          const dot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.065, 10, 10),
+            new THREE.MeshBasicMaterial({ color: GHOST_EDGE, transparent: true, opacity: 0.9 * gOp }),
+          );
+          dot.position.set(x * 1.2, y + 0.15, 0);
+          group.add(dot);
+        }
+        group.add(makeGhostTube(pts, GHOST_EDGE, 0.032, 0.85 * gOp));
+        const gl = makeTextSprite('Y = X²: ρ = 0 nhưng KHÔNG độc lập!', '#BE123C', 0.3);
+        gl.position.set(0, 2.75, 0);
+        group.add(gl);
+        return {
+          group,
+          wrongValue: 'ρ = 0 ⇒ độc lập',
+          trueValue: 'Y = X² phụ thuộc 100%',
+          deltaSummary: 'Phi tuyến đối xứng',
+        };
+      }
+
+      case 'prob-distributions': {
+        const n = Math.max(3, Math.round(params.n ?? 5));
+        const p = params.p ?? 0.5;
+        const Npop = Math.max(n + 2, Math.round(params.Npop ?? 20));
+        const Kpop = Math.min(Npop, Math.max(1, Math.round(params.Kpop ?? Math.round(Npop * p))));
+        const kMid = Math.round(n * p);
+        const pb = binomialPmf(kMid, n, p);
+        const ph = hypergeomPmf(kMid, Npop, Kpop, n);
+        const marker = new THREE.Mesh(
+          new THREE.BoxGeometry(0.52, 2.55, 0.52),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.32 * gOp, wireframe: true }),
+        );
+        marker.position.set(0, 1.3, -0.25);
+        group.add(marker);
+        return {
+          group,
+          wrongValue: `Bin đỉnh = ${formatNum(pb, 3)}`,
+          trueValue: `Hyp đỉnh = ${formatNum(ph, 3)}`,
+          deltaSummary: `Lệch ${formatNum(Math.abs(ph - pb), 3)}`,
+        };
+      }
+
+      case 'prob-sampling': {
+        const n = Math.max(2, Math.round(params.n ?? 36));
+        const wide = new THREE.Mesh(
+          new THREE.BoxGeometry(5.8, 0.14, 0.85),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.38 * gOp }),
+        );
+        wide.position.set(0, 1.2, 0.7);
+        group.add(wide);
+        return {
+          group,
+          wrongValue: 'Độ rộng = σ',
+          trueValue: `SE = σ/√${n}`,
+          deltaSummary: `Co hẹp ${formatNum(Math.sqrt(n), 2)}×`,
+        };
+      }
+
+      case 'prob-estimation': {
+        const ghostArrow = makeGhostDashedLine(
+          [new THREE.Vector3(-1.4, 2.0, 0), new THREE.Vector3(1.4, 2.0, 0)],
+          GHOST_EDGE,
+          0.95 * gOp,
+        );
+        group.add(ghostArrow);
+        const gl = makeTextSprite('Sai: nghĩ μ nhảy qua lại!', '#BE123C', 0.3);
+        gl.position.set(0, 2.35, 0);
+        group.add(gl);
+        return {
+          group,
+          wrongValue: 'μ ngẫu nhiên',
+          trueValue: 'μ cố định, khoảng ngẫu nhiên',
+          deltaSummary: 'Tỷ lệ phủ = 1 − α',
+        };
+      }
+
+      case 'prob-hypothesis': {
+        const alpha = params.alpha ?? 0.04;
+        const plane = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.8, 0.9),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.28 * gOp, side: THREE.DoubleSide }),
+        );
+        plane.position.set(0, 0.5, -0.7);
+        group.add(plane);
+        return {
+          group,
+          wrongValue: `Tưởng β = 1 − α = ${formatNum(1 - alpha, 2)}`,
+          trueValue: 'β phụ thuộc n và Δ',
+          deltaSummary: 'Cố định n: α↓ ⇒ β↑',
+        };
+      }
+
+      case 'prob-regression': {
+        const fit = fitOlsRegression(XSTK_RAIN_DATA);
+        const x0 = params.x0 ?? 4.8;
+        const tCrit = studentTInvUpper(0.01, Math.max(1, fit.n - 2));
+        const lev = 1 / fit.n + ((x0 - fit.xBar) ** 2) / fit.sxx;
+        const ci = tCrit * fit.s * Math.sqrt(lev);
+        const pi = tCrit * fit.s * Math.sqrt(1 + lev);
+        const toX = (x: number) => ((x - 5.0) / 3.4) * 3.0;
+        const toY = (y: number) => ((y - 102) / 48) * 2.9 + 0.15;
+        const yh0 = fit.a + fit.b * x0;
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, Math.max(0.2, toY(yh0 + ci) - toY(yh0 - ci)), 0.3),
+          new THREE.MeshBasicMaterial({ color: GHOST_FILL, transparent: true, opacity: 0.45 * gOp }),
+        );
+        box.position.set(toX(x0), toY(yh0), 0.1);
+        group.add(box);
+        return {
+          group,
+          wrongValue: `CI ±${formatNum(ci, 2)}`,
+          trueValue: `PI ±${formatNum(pi, 2)}`,
+          deltaSummary: `Thiếu ±${formatNum(pi - ci, 2)}`,
         };
       }
 

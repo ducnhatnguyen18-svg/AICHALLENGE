@@ -21,6 +21,13 @@ import {
   buildCustomC1Func,
   buildCustomSurface,
 } from '../lib/formulaParser';
+import {
+  computeBayesBinary,
+  fitOlsRegression,
+  normalPdf,
+  studentTPdf,
+  XSTK_RAIN_DATA,
+} from '../lib/probMath';
 import type { ModuleId, ParamValues } from '../types/math';
 
 export interface ChallengeCheckResult {
@@ -481,6 +488,249 @@ export const CHALLENGES_BY_MODULE: Partial<Record<ModuleId, ManipulativeChalleng
           detail: passed
             ? 'Đúng vị trí! Vì D < 0 nên độ cong theo hai hướng trái dấu (điểm yên ngựa).'
             : 'Đưa (x₀, y₀) tới vùng có hai nhánh uốn cong ngược chiều nhau.',
+        };
+      },
+    },
+  ],
+
+  'prob-events': [
+    {
+      id: 'prob-events-sum-lt-8',
+      moduleId: 'prob-events',
+      title: 'Tái hiện Bài 1: Tổng hai xúc xắc < 8',
+      instruction:
+        'Ở chế độ Không gian mẫu 6×6, kéo ngưỡng k để tỷ lệ lý thuyết |A|/36 đúng bằng 7/12 ≈ 0,5833 (21 ô thuận lợi).',
+      hint: 'Các cặp có tổng bằng 2..7 cộng lại đúng 1+2+3+4+5+6 = 21.',
+      targetLabel: '|A| = 21 / 36',
+      startingParams: { mode: 0, sumLimit: 5, trials: 120 },
+      check: (params) => {
+        const k = Math.round(params.sumLimit ?? 5);
+        let fav = 0;
+        for (let x = 1; x <= 6; x++) {
+          for (let y = 1; y <= 6; y++) {
+            if (x + y < k) fav++;
+          }
+        }
+        const passed = (params.mode ?? 0) === 0 && fav === 21;
+        return {
+          passed,
+          progressLabel: `|A| = ${fav}/36 (k = ${k})`,
+          targetLabel: '|A| = 21 / 36',
+          detail: passed
+            ? 'Chính xác! Xác suất tổng nhỏ hơn 8 là 21/36 = 7/12.'
+            : 'Chuyển về chế độ 6×6 và đặt ngưỡng k = 8.',
+        };
+      },
+    },
+  ],
+
+  'prob-bayes': [
+    {
+      id: 'prob-bayes-high-ppv',
+      moduleId: 'prob-bayes',
+      title: 'Đẩy hậu nghiệm P(B | +) vượt 80%',
+      instruction:
+        'Ở chế độ Khối 1.000 người, giữ độ nhạy Se ≥ 95% và chỉnh tỷ lệ nền P(B) hoặc độ đặc hiệu Sp sao cho P(B | +) ≥ 80%.',
+      hint: 'Quan sát số khối đỏ (FP) co nhỏ so với khối tím (TP).',
+      targetLabel: 'P(B | +) ≥ 80%',
+      startingParams: { mode: 0, prevalence: 0.01, sensitivity: 0.99, specificity: 0.95 },
+      check: (params) => {
+        const res = computeBayesBinary(
+          params.prevalence ?? 0.01,
+          params.sensitivity ?? 0.99,
+          params.specificity ?? 0.95,
+        );
+        const passed = Math.round(params.mode ?? 0) === 0 && res.ppv >= 0.8;
+        return {
+          passed,
+          progressLabel: `P(B|+) = ${(res.ppv * 100).toFixed(1)}%`,
+          targetLabel: 'P(B | +) ≥ 80%',
+          detail: passed
+            ? 'Tuyệt vời! Khi tỷ lệ nền đủ lớn hoặc Sp sát 99%, TP áp đảo FP.'
+            : 'Tăng P(B) hoặc tăng độ đặc hiệu Sp để giảm dương tính giả FP.',
+        };
+      },
+    },
+  ],
+
+  'prob-rv1d': [
+    {
+      id: 'prob-rv1d-scale-var',
+      moduleId: 'prob-rv1d',
+      title: 'Phóng đại phương sai lên 4 lần',
+      instruction:
+        'Chọn phép biến đổi tuyến tính Y = aX + b sao cho D(Y) = 4·D(X) bất kể giá trị b.',
+      hint: 'Nhớ D(aX + b) = a²·D(X), không phụ thuộc vào b.',
+      targetLabel: 'a = 2 (D(Y) = 4·D(X))',
+      startingParams: { mode: 0, presetIdx: 1, aScale: 1, bShift: 2 },
+      check: (params) => {
+        const a = params.aScale ?? 1;
+        const passed = Math.abs(a * a - 4) < 0.05;
+        return {
+          passed,
+          progressLabel: `a² = ${(a * a).toFixed(2)}`,
+          targetLabel: 'a² = 4.00',
+          detail: passed
+            ? 'Chính xác! Chỉ cần |a| = 2 thì phương sai luôn tăng gấp 4 lần.'
+            : 'Chỉnh hệ số a = 2 để a² = 4.',
+        };
+      },
+    },
+  ],
+
+  'prob-rv2d': [
+    {
+      id: 'prob-rv2d-strong-corr',
+      moduleId: 'prob-rv2d',
+      title: 'Tạo dải elip tương quan âm mạnh',
+      instruction:
+        'Chuyển sang Chuẩn 2D liên tục và kéo hệ số tương quan ρ ≤ −0,75 để thấy đường mức kéo dẹt ngược chiều.',
+      hint: 'Quan sát lát cắt Y = y₀ dịch sang trái khi y₀ dương.',
+      targetLabel: 'ρ ≤ −0.75',
+      startingParams: { mode: 1, rho: 0.2, sliceY: 1.0 },
+      check: (params) => {
+        const rho = params.rho ?? 0;
+        const passed = Math.round(params.mode ?? 0) === 1 && rho <= -0.75;
+        return {
+          passed,
+          progressLabel: `ρ = ${rho.toFixed(2)}`,
+          targetLabel: 'ρ ≤ −0.75',
+          detail: passed
+            ? 'Đúng! Hai biến đồng biến ngược chiều rất chặt quanh đường dốc âm.'
+            : 'Kéo thanh trượt ρ về phía âm đến −0.75 hoặc thấp hơn.',
+        };
+      },
+    },
+  ],
+
+  'prob-distributions': [
+    {
+      id: 'prob-dist-hyper-converge',
+      moduleId: 'prob-distributions',
+      title: 'Hội tụ Siêu bội → Nhị thức',
+      instruction:
+        'Bật đối chiếu Siêu bội H(N, n, K) và tăng tổng thể N ≥ 80 (n = 5) để hai phân phối gần như trùng khít.',
+      hint: 'Khi N rất lớn so với n, hệ số hiệu chỉnh (N−n)/(N−1) → 1.',
+      targetLabel: 'N ≥ 80 & bật đối chiếu',
+      startingParams: { mode: 0, n: 5, p: 0.5, Npop: 15, Kpop: 8, nHyper: 5, showHyper: 1 },
+      check: (params) => {
+        const Npop = Math.round(params.Npop ?? 20);
+        const passed = Math.round(params.mode ?? 0) === 0 && (params.showHyper ?? 0) > 0.5 && Npop >= 80;
+        return {
+          passed,
+          progressLabel: `N = ${Npop}`,
+          targetLabel: 'N ≥ 80',
+          detail: passed
+            ? 'Hoàn thành! Với tổng thể lớn, rút không hoàn lại xấp xỉ rút có hoàn lại.'
+            : 'Tăng tổng thể N lên tối thiểu 80 và bật lớp đối chiếu Siêu bội.',
+        };
+      },
+    },
+  ],
+
+  'prob-sampling': [
+    {
+      id: 'prob-sampling-t-converge',
+      moduleId: 'prob-sampling',
+      title: 'Hội tụ Student-t về chuẩn tắc Z',
+      instruction:
+        'Ở chế độ Mặt 3D Student-t vs Z, tăng bậc tự do ν để độ lệch tại đỉnh |t_ν(0) − Z(0)| nhỏ hơn 0,006.',
+      hint: 'Kéo ν lên khoảng ≥ 25 để thấy đuôi nặng biến mất gần như hoàn toàn.',
+      targetLabel: '|t_ν(0) − Z(0)| < 0.006',
+      startingParams: { mode: 1, df: 3 },
+      check: (params) => {
+        const df = Math.max(1, Math.round(params.df ?? 3));
+        const gap = Math.abs(studentTPdf(0, df) - normalPdf(0));
+        const passed = Math.round(params.mode ?? 0) === 1 && gap < 0.006;
+        return {
+          passed,
+          progressLabel: `Sai lệch = ${gap.toFixed(4)} (ν = ${df})`,
+          targetLabel: '< 0.0060',
+          detail: passed
+            ? 'Chính xác! Khi bậc tự do đủ lớn, Student-t gần như trùng với Z ~ N(0,1).'
+            : 'Chuyển sang Mặt 3D Student-t và tăng bậc tự do ν.',
+        };
+      },
+    },
+  ],
+
+  'prob-estimation': [
+    {
+      id: 'prob-est-narrow-ci',
+      moduleId: 'prob-estimation',
+      title: 'Thu hẹp sai số biên HBO xuống ≤ 4%',
+      instruction:
+        'Chọn bài 1 Tỷ lệ (HBO, 95%) và điều chỉnh cỡ mẫu n sao cho sai số biên ε ≤ 0,040.',
+      hint: 'Để ε = 1,96·√(0,68·0,32/n) ≤ 0,04, cần n ≥ 523.',
+      targetLabel: 'ε ≤ 0.040 (n lớn)',
+      startingParams: { mode: 2, confLevel: 95, n: 200 },
+      check: (params) => {
+        const n = Math.max(10, Math.round(params.n ?? 200));
+        const z = params.confLevel === 99 ? 2.576 : params.confLevel === 90 ? 1.645 : 1.96;
+        const eps = z * Math.sqrt((0.68 * 0.32) / n);
+        const passed = Math.round(params.mode ?? 0) === 2 && eps <= 0.04;
+        return {
+          passed,
+          progressLabel: `ε = ${(eps * 100).toFixed(2)}% (n = ${n})`,
+          targetLabel: 'ε ≤ 4.00%',
+          detail: passed
+            ? 'Đạt yêu cầu! Cỡ mẫu lớn giúp thu hẹp bề rộng khoảng tin cậy.'
+            : 'Tăng cỡ mẫu n (hoặc giảm độ tin cậy) để ε ≤ 4%.',
+        };
+      },
+    },
+  ],
+
+  'prob-hypothesis': [
+    {
+      id: 'prob-hyp-reject-sedative',
+      moduleId: 'prob-hypothesis',
+      title: 'Bác bỏ H₀ bài Thuốc an thần (α = 0,04)',
+      instruction:
+        'Đặt kiểm định Tỷ lệ 1 phía phải, α = 0,04 và tăng n ≥ 100 để kiểm định đủ lực (p-value < α).',
+      hint: 'Tại n = 100, z_obs = 2,041 > z_{0,04} = 1,751 ⇒ p ≈ 0,0206 < 0,04.',
+      targetLabel: 'Bác bỏ H₀ (p < 0.04)',
+      startingParams: { testType: 1, sided: 1, alpha: 0.04, n: 40, effect: 0.2 },
+      check: (params) => {
+        const n = Math.max(10, Math.round(params.n ?? 40));
+        const alpha = params.alpha ?? 0.04;
+        const zObs = (0.7 - 0.6) / Math.sqrt((0.6 * 0.4) / n);
+        const passed = Math.round(params.testType ?? 1) === 1 && Math.round(params.sided ?? 1) === 1 && n >= 80 && zObs > 1.75;
+        return {
+          passed,
+          progressLabel: `z_obs = ${zObs.toFixed(2)} (α = ${alpha.toFixed(2)})`,
+          targetLabel: 'z_obs > 1.75',
+          detail: passed
+            ? 'Bác bỏ H₀! Cỡ mẫu đủ lớn xác nhận thuốc mới tốt hơn thuốc cũ.'
+            : 'Tăng cỡ mẫu n lên từ 80–100 ở chế độ Tỷ lệ 1 phía phải.',
+        };
+      },
+    },
+  ],
+
+  'prob-regression': [
+    {
+      id: 'prob-reg-outlier-impact',
+      moduleId: 'prob-regression',
+      title: 'Khám phá tác động điểm ngoại lai lên R²',
+      instruction:
+        'Bật điểm ngoại lai (x=7,8; y=148) và xem hệ số xác định R² sụt giảm mạnh so với 87,4% ban đầu.',
+      hint: 'Ô vuông phần dư đỏ tại x = 7,8 kéo cả đường hồi quy nghiêng theo.',
+      targetLabel: 'R² < 60% khi có ngoại lai',
+      startingParams: { mode: 0, showOutlier: 0, x0: 4.8, confLevel: 98 },
+      check: (params) => {
+        const showOutlier = (params.showOutlier ?? 0) > 0.5;
+        const fit = fitOlsRegression(
+          showOutlier ? [...XSTK_RAIN_DATA, { x: 7.8, y: 148 }] : XSTK_RAIN_DATA,
+        );
+        const passed = showOutlier && fit.r2 < 0.6;
+        return {
+          passed,
+          progressLabel: `R² = ${(fit.r2 * 100).toFixed(1)}%`,
+          targetLabel: 'R² < 60.0%',
+          detail: passed
+            ? 'Chính xác! Chỉ 1 điểm ngoại lai có đòn bẩy cao đã phá hỏng độ khớp OLS.'
+            : 'Bật công tắc "Thêm điểm ngoại lai" để quan sát ô vuông đỏ eᵢ² khổng lồ.',
         };
       },
     },

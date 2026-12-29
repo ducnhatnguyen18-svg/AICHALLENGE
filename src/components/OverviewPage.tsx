@@ -58,7 +58,7 @@ export function OverviewPage({
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
   const ambientFormulas = useMemo(() => {
-    const subjectIds: SubjectId[] = ['linear-algebra', 'calculus-1', 'calculus-2'];
+    const subjectIds: SubjectId[] = ['linear-algebra', 'calculus-1', 'calculus-2', 'probability-stats'];
     const picked: string[] = [];
     for (const sid of subjectIds) {
       const pool = getModulesBySubject(sid)
@@ -380,7 +380,7 @@ export function OverviewPage({
         >
           <div>
             <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900">
-              <AnimatedNumber value={3} padZero={2} />
+              <AnimatedNumber value={4} padZero={2} />
             </p>
             <p className="mt-1 text-xs text-slate-500">Học phần chính quy</p>
           </div>
@@ -392,7 +392,7 @@ export function OverviewPage({
           </div>
           <div>
             <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900">
-              <AnimatedNumber value={50} suffix="+" />
+              <AnimatedNumber value={80} suffix="+" />
             </p>
             <p className="mt-1 text-xs text-slate-500">Công thức số hóa KaTeX</p>
           </div>
@@ -479,7 +479,7 @@ export function OverviewPage({
             </div>
           </motion.div>
 
-          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
             {SUBJECTS.map((subject, idx) => {
               const subModules = getModulesBySubject(subject.id);
               const subDone = subModules.filter((m) => completedIds.includes(m.id)).length;
